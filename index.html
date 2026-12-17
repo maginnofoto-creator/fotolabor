@@ -952,7 +952,7 @@ function buildPanel() {
       LOOKS.map((l, i) => '<button class="look' + ((S.look || 'Original') === l[0] ? ' on' : '') + '" data-l="' + i + '"><canvas width="180" height="120" data-lc="' + i + '"></canvas>' + esc(l[0]) + '</button>').join('') + '</div>';
   } else if (tab === 'licht') {
     h = '<div class="row"><button class="btn" id="b-auto"><svg class="i" viewBox="0 0 24 24"><path d="m4 20 10-10M15 4v3M13.5 5.5h3M19 9v2M18 10h2M8 4v2M7 5h2"/></svg>Automatisch</button><button class="btn" id="b-reset">Alles zurücksetzen</button></div>' +
-      SL.licht.map(a => slider(...a)).join('');
+      SL.licht.map(a => slider(...a)).join('') + '<p class="note">Tipp: Finger kurz auf dem Foto liegen lassen zeigt das Original ohne Bearbeitung, solange du drückst.</p>';
   } else if (tab === 'farbe') {
     h = SL.farbe.map(a => slider(...a)).join('') +
       tog('bw', 'Schwarzweiß', S.bw) +
@@ -1381,12 +1381,13 @@ function addLiqPt(e) {
 function endLiq() { const st = lstroke.st; lstroke = null; if (st.p.length < 6 && st.t === 'push') S.liq.pop(); commit(dragPrev); requestDraw(); }
 
 // Zoomen, Verschieben, Malen (Finger, Stift, Maus)
-const ptrs = new Map(); let pinch = null, lastTapV = 0, pan = null;
+const ptrs = new Map(); let pinch = null, lastTapV = 0, pan = null, lpT = 0, lpOn = false;
 view.addEventListener('pointerdown', e => {
   if (e.target.closest('.navb') || !P.prevT) return;
   if (e.pointerType === 'pen' && !T.penSeen) { T.penSeen = true; T.pen = true; ls.set('fl:tool', T); toast('Stift erkannt: Mit dem Stift malst du, mit dem Finger verschiebst und zoomst du. Änderbar unter Lokal.', 5000); if (tab === 'lokal') buildPanel(); }
   view.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (ptrs.size === 2) {
+    clearTimeout(lpT); if (lpOn) { lpOn = false; setBefore(false); }
     if (stroke) { const st = stroke.st, m = S.masks[stroke.mi]; stroke = null; const i = m.st.indexOf(st); if (i >= 0 && st.p.length < 12) { m.st.splice(i, 1); rebuildMasks(); } else commit(dragPrev); }
     if (lstroke) { lstroke = null; S.liq = JSON.parse(dragPrev).liq; rebuildLiq(); }
     gdrag = hdrag = drag = null; pan = null;
@@ -1401,6 +1402,7 @@ view.addEventListener('pointerdown', e => {
   if (md === 'liq' && !fingerPans) { startLiq(e); return; }
   const now = Date.now(); if (now - lastTapV < 300) { zoomAt(e.clientX, e.clientY, Z.z > 1.05 ? 1 : 3); lastTapV = 0; } else lastTapV = now;
   pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y };
+  clearTimeout(lpT); lpT = setTimeout(() => { if (pan && ptrs.size === 1 && !before) { lpOn = true; setBefore(true); if (navigator.vibrate) try { navigator.vibrate(15); } catch (er) {} } }, 450);
 });
 view.addEventListener('pointermove', e => {
   const md = mode();
@@ -1412,10 +1414,12 @@ view.addEventListener('pointermove', e => {
   if (drag) { cropMove(e); return; }
   if (gdrag) { gradMove(e); return; }
   if (hdrag) { healMove(e); return; }
-  if (pan && Z.z > 1) { Z.x = pan.ox + e.clientX - pan.x; Z.y = pan.oy + e.clientY - pan.y; clampZ(); applyZ(); }
+  if (pan && !lpOn && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 10) clearTimeout(lpT);
+  if (pan && Z.z > 1 && !lpOn) { Z.x = pan.ox + e.clientX - pan.x; Z.y = pan.oy + e.clientY - pan.y; clampZ(); applyZ(); }
 });
 const endPtr = e => {
   ptrs.delete(e.pointerId);
+  clearTimeout(lpT); if (lpOn && !ptrs.size) { lpOn = false; setBefore(false); }
   if (stroke && e.pointerId === stroke.pid) endStroke();
   if (lstroke && e.pointerId === lstroke.pid) endLiq();
   if (gdrag && !ptrs.size) gradUp(e);
