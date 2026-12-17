@@ -1,0 +1,1510 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fotolabor</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#0d0d0d">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="claude:search" content="Deutsche Fotobearbeitung im Stil von Lightroom für Tablet und Browser. Ordner, USB-Stick oder SD-Karte öffnen, alle Fotos als Vorschaubilder durchsehen (auch RAW über die eingebettete Vorschau), dann Licht, Farbe, Looks, Zuschnitt und Effekte einstellen und als JPEG exportieren. Dunkle, neutrale Oberfläche mit Bibliothek, Filmstreifen und Histogramm.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;600&family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#121212;--p1:#1b1b1b;--p2:#242424;--p3:#2f2f2f;--ln:#333;--t1:#ededed;--t2:#a8a8a8;--t3:#777;--ac:#4d90fe;--ac2:#9fc1ff;--warn:#f0b35a;--top:max(0px,env(safe-area-inset-top));--sl:max(0px,env(safe-area-inset-left));--sr:max(0px,env(safe-area-inset-right));--sb:max(0px,env(safe-area-inset-bottom))}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--t1);font:15px/1.45 Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent;overscroll-behavior:none}
+button,select,input{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.btn{height:40px;padding:0 14px;border-radius:10px;display:inline-flex;align-items:center;gap:8px;color:var(--t1);background:var(--p2);border:1px solid var(--ln);white-space:nowrap;font-weight:500}
+.btn:hover{background:var(--p3)}
+.btn.pri{background:var(--ac);border-color:var(--ac);color:#fff}
+.btn.pri:hover{background:#3b7ef0}
+.btn:disabled{opacity:.4;pointer-events:none}
+.ib{width:44px;height:44px;border-radius:10px;display:inline-flex;align-items:center;justify-content:center;color:var(--t2)}
+.ib:hover{background:var(--p2);color:var(--t1)}
+.ib.on{background:var(--t1);color:#111}
+.ib:disabled{opacity:.3;pointer-events:none}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#top{position:fixed;left:0;right:0;top:0;height:calc(56px + var(--top));padding:var(--top) calc(10px + var(--sr)) 0 calc(14px + var(--sl));display:flex;align-items:center;gap:6px;background:#0d0d0d;border-bottom:1px solid #000;z-index:20}
+.brand{font:600 18px "Inter Tight",Inter,sans-serif;letter-spacing:-.01em;display:flex;align-items:center;gap:9px;margin-right:10px}
+.brand i{width:14px;height:14px;border-radius:4px;background:linear-gradient(135deg,#ffd27a,#ff7a59 45%,#4d90fe);display:block}
+.seg{display:flex;background:var(--p1);border:1px solid var(--ln);border-radius:12px;padding:3px;gap:2px}
+.seg button{height:36px;padding:0 14px;border-radius:9px;color:var(--t2);font-weight:500}
+.seg button.on{background:var(--p3);color:var(--t1)}
+.sp{flex:1}
+#etools{display:flex;align-items:center;gap:2px}
+@media (max-width:720px){.brand span{display:none}#b-export span{display:none}#b-export{padding:0 12px}}
+</style>
+<header id="top">
+  <div class="brand"><i></i><span>Fotolabor</span></div>
+  <div class="seg" id="vseg"><button data-v="lib" class="on">Bibliothek</button><button data-v="edit" id="tab-edit" disabled>Bearbeiten</button></div>
+  <span class="sp"></span>
+  <div id="etools" hidden>
+    <button class="ib" id="b-undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig"><svg class="i" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+    <button class="ib" id="b-redo" title="Wiederholen (Strg+Umschalt+Z)" aria-label="Wiederholen"><svg class="i" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+    <button class="ib" id="b-before" title="Gedrückt halten: Original zeigen" aria-label="Vorher anzeigen"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/><path d="M3 15l5-5 4 4" /></svg></button>
+    <button class="ib" id="b-copy" title="Einstellungen kopieren" aria-label="Einstellungen kopieren"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
+    <button class="ib" id="b-paste" title="Einstellungen einfügen" aria-label="Einstellungen einfügen" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg></button>
+    <button class="btn pri" id="b-export"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Exportieren</span></button>
+  </div>
+</header>
+
+<style>
+#lib{position:fixed;left:0;right:0;bottom:0;top:calc(56px + var(--top));display:flex;flex-direction:column}
+.lbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:12px calc(16px + var(--sr)) 10px calc(16px + var(--sl));border-bottom:1px solid var(--ln);background:var(--p1)}
+.lbar .grp{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{height:36px;padding:0 13px;border-radius:18px;border:1px solid var(--ln);color:var(--t2);font-size:14px;font-weight:500}
+.chip.on{background:var(--t1);color:#111;border-color:var(--t1)}
+.sel{height:40px;border-radius:10px;background:var(--p2);border:1px solid var(--ln);padding:0 10px;font-size:15px;max-width:240px}
+#lcount{color:var(--t2);font-size:14px;white-space:nowrap}
+#zoom{width:110px;accent-color:var(--ac)}
+#lstat{padding:7px calc(16px + var(--sr)) 7px calc(16px + var(--sl));font-size:13px;color:var(--t2);background:#161616;border-bottom:1px solid var(--ln);display:flex;gap:10px;align-items:center}
+#lstat b{height:3px;flex:0 0 140px;background:var(--p3);border-radius:2px;overflow:hidden;position:relative}
+#lstat b i{position:absolute;left:0;top:0;bottom:0;background:var(--ac);width:0}
+#grid{--sz:160px;flex:1;overflow-y:auto;padding:14px calc(16px + var(--sr)) calc(40px + var(--sb)) calc(16px + var(--sl));display:grid;grid-template-columns:repeat(auto-fill,minmax(var(--sz),1fr));gap:10px;align-content:start;overscroll-behavior:contain}
+.tile{position:relative;display:flex;flex-direction:column;gap:5px;text-align:left;content-visibility:auto;contain-intrinsic-size:auto calc(var(--sz) + 26px);border-radius:10px;padding:0}
+.tile .fr{aspect-ratio:1;border-radius:10px;background:var(--p1);display:flex;align-items:center;justify-content:center;overflow:hidden;position:relative}
+.tile img{max-width:100%;max-height:100%;display:block;opacity:0;transition:opacity .25s}
+.tile img.ok{opacity:1}
+.tile .fr.wait{background:linear-gradient(100deg,var(--p1) 30%,var(--p2) 50%,var(--p1) 70%);background-size:300% 100%;animation:sh 1.3s linear infinite}
+@keyframes sh{from{background-position:100% 0}to{background-position:0 0}}
+.tile .fr .bad{font-size:12px;color:var(--t3);padding:10px;text-align:center}
+.tile .nm{font-size:12.5px;color:var(--t2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 2px}
+.tile:hover .fr,.tile:focus-visible .fr{background:var(--p2)}
+.tile.cur .fr{box-shadow:0 0 0 2px var(--ac)}
+.badges{position:absolute;left:6px;bottom:6px;display:flex;gap:4px;pointer-events:none}
+.bdg{font:600 10.5px Inter,sans-serif;letter-spacing:.03em;padding:2px 6px;border-radius:6px;background:rgba(0,0,0,.66);color:#eee}
+.bdg.ed{background:var(--ac);color:#fff}
+.star{position:absolute;right:4px;top:4px;width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;color:rgba(255,255,255,.75);background:rgba(0,0,0,.35);opacity:0;transition:opacity .15s}
+.tile:hover .star,.star.on{opacity:1}
+@media (hover:none){.star{opacity:1;background:rgba(0,0,0,.28)}}
+.star.on{color:#ffd35a}
+.star.on svg{fill:currentColor}
+.empty{grid-column:1/-1;max-width:760px;margin:6vh auto 0;padding:0 8px}
+.empty h1{font:600 clamp(28px,4vw,42px)/1.08 "Inter Tight",Inter,sans-serif;margin:0 0 12px;letter-spacing:-.02em}
+.empty p{color:var(--t2);font-size:16.5px;margin:0 0 22px;max-width:620px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px;margin-bottom:26px}
+.opt{display:flex;flex-direction:column;align-items:flex-start;gap:6px;padding:18px;border-radius:14px;background:var(--p1);border:1px solid var(--ln);text-align:left;min-height:128px}
+.opt:hover{border-color:#555;background:var(--p2)}
+.opt b{font-size:16.5px}
+.opt span{color:var(--t2);font-size:14px}
+.opt svg.i{width:26px;height:26px;color:var(--ac2)}
+.opt.main{border-color:var(--ac);background:#16213a}
+.hint{font-size:14px;color:var(--t2);background:var(--p1);border-radius:12px;padding:14px 16px;border:1px solid var(--ln)}
+.hint ol{margin:6px 0 0;padding-left:20px}
+.hint li{margin:3px 0}
+#recent{margin:-10px 0 22px}
+</style>
+<main id="lib">
+  <div class="lbar" id="lbar" hidden>
+    <div class="grp">
+      <button class="btn" id="b-more-folder"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Ordner öffnen</button>
+      <button class="btn" id="b-more-files"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Fotos hinzufügen</button>
+      <button class="btn" id="b-clear" title="Bibliothek leeren">Leeren</button>
+    </div>
+    <span class="sp"></span>
+    <select class="sel" id="folder" aria-label="Ordner"></select>
+    <div class="chips" id="filt">
+      <button class="chip on" data-f="all">Alle</button><button class="chip" data-f="fav">Favoriten</button><button class="chip" data-f="ed">Bearbeitet</button><button class="chip" data-f="raw">RAW</button>
+    </div>
+    <select class="sel" id="sort" aria-label="Sortierung">
+      <option value="name">Name A–Z</option><option value="new">Neueste zuerst</option><option value="old">Älteste zuerst</option><option value="size">Größte zuerst</option>
+    </select>
+    <input type="range" id="zoom" min="90" max="320" value="160" aria-label="Vorschaugröße">
+    <span id="lcount"></span>
+  </div>
+  <div id="lstat" hidden><span id="lstat-t"></span><b><i id="lstat-b"></i></b></div>
+  <div id="grid">
+    <div class="empty" id="empty">
+      <h1>Deine Fotos, direkt vom Stick oder der Speicherkarte</h1>
+      <p>Öffne einen Ordner oder wähle Fotos aus. Alle Bilder erscheinen sofort als Vorschaubilder, auch RAW-Dateien. Tippe ein Bild an, um es zu bearbeiten. Deine Originale werden nie verändert.</p>
+      <div id="recent" hidden></div>
+      <div class="opts">
+        <button class="opt main" id="o-folder"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><b>Ganzen Ordner öffnen</b><span>Zeigt alle Fotos eines Ordners samt Unterordnern, z.&nbsp;B. DCIM auf der SD-Karte.</span></button>
+        <button class="opt" id="o-files"><svg class="i" viewBox="0 0 24 24"><path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5"/></svg><b>Einzelne Dateien</b><span>Öffnet den Dateimanager mit USB-Stick, SD-Karte und internem Speicher.</span></button>
+        <button class="opt" id="o-gal"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg><b>Aus der Galerie</b><span>Fotos, die schon auf dem Tablet liegen.</span></button>
+      </div>
+      <div class="hint"><b>So kommst du an USB-Stick oder SD-Karte</b>
+        <ol>
+          <li>Stick oder Kartenleser per USB-C anstecken (OTG). Android meldet sich kurz mit einer Benachrichtigung.</li>
+          <li>Hier auf <b>Ganzen Ordner öffnen</b> tippen. Im Android-Auswahlfenster oben links das Menü (drei Striche) öffnen und den Stick bzw. die SD-Karte wählen.</li>
+          <li>Den Ordner antippen (meist <b>DCIM</b>) und unten <b>Diesen Ordner verwenden</b> bzw. <b>Zulassen</b> bestätigen.</li>
+        </ol>
+        <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
+      </div>
+    </div>
+  </div>
+  <input type="file" id="in-dir" webkitdirectory multiple hidden>
+  <input type="file" id="in-files" multiple hidden>
+  <input type="file" id="in-gal" accept="image/*" multiple hidden>
+</main>
+
+<style>
+#edit{position:fixed;left:0;right:0;bottom:0;top:calc(56px + var(--top));display:grid;grid-template-columns:minmax(0,1fr) 360px;grid-template-rows:minmax(0,1fr) auto}
+#view{position:relative;overflow:hidden;background:#0a0a0a;touch-action:none;grid-row:1;grid-column:1}
+#wrap{position:absolute;left:50%;top:50%;transform-origin:0 0}
+#gl{display:block;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+#ov{position:absolute;left:0;top:0;pointer-events:none}
+#info{position:absolute;left:12px;top:12px;transition:opacity .4s;font-size:12.5px;line-height:1.5;color:#ddd;background:rgba(0,0,0,.55);padding:6px 10px;border-radius:8px;pointer-events:none;max-width:calc(100% - 24px)}
+#info b{font-weight:600;color:#fff}
+#busy{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.75);padding:12px 16px;border-radius:12px;font-size:14px}
+#bflag{position:absolute;right:12px;top:12px;background:rgba(0,0,0,.7);padding:5px 10px;border-radius:8px;font-size:13px;font-weight:600}
+.navb{position:absolute;top:50%;transform:translateY(-50%);width:44px;height:64px;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;display:flex;align-items:center;justify-content:center}
+.navb:hover{background:rgba(0,0,0,.65)}
+#prev{left:8px}#next{right:8px}
+#side{grid-row:1/span 2;grid-column:2;background:var(--p1);border-left:1px solid #000;display:flex;flex-direction:column;min-height:0}
+#hist{display:block;width:100%;height:84px;background:#0c0c0c;border-bottom:1px solid var(--ln)}
+#ptabs{display:flex;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--ln);flex:none;padding:0 6px}
+#ptabs::-webkit-scrollbar{display:none}
+#ptabs button{height:46px;padding:0 12px;color:var(--t2);font-weight:500;font-size:14.5px;position:relative;flex:none}
+#ptabs button.on{color:var(--t1)}
+#ptabs button.on::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;background:var(--ac);border-radius:2px}
+#pbody{flex:1;overflow-y:auto;padding:8px 16px calc(24px + var(--sb));overscroll-behavior:contain}
+.sec{font:600 12.5px Inter,sans-serif;color:var(--t3);margin:16px 0 4px;display:flex;align-items:center;gap:8px}
+.sec::after{content:"";flex:1;height:1px;background:var(--ln)}
+.sl{padding:5px 0}
+.sl .h{display:flex;justify-content:space-between;align-items:baseline;font-size:14px}
+.sl .h label{color:var(--t2)}
+.sl .h output{font-variant-numeric:tabular-nums;color:var(--t1);font-size:13.5px;min-width:52px;text-align:right}
+.sl.nz .h label{color:var(--t1)}
+.sl input{width:100%;height:30px;margin:0;-webkit-appearance:none;appearance:none;background:transparent;touch-action:pan-y}
+.sl input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--trk,#3a3a3a)}
+.sl input::-moz-range-track{height:4px;border-radius:2px;background:var(--trk,#3a3a3a)}
+.sl input::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#f2f2f2;margin-top:-9px;box-shadow:0 1px 4px rgba(0,0,0,.6);border:0}
+.sl input::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:#f2f2f2;border:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+.row .btn{height:40px;flex:1 1 auto;justify-content:center}
+.looks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:10px}
+.look{display:flex;flex-direction:column;gap:5px;text-align:left;font-size:13.5px;color:var(--t2)}
+.look canvas{width:100%;aspect-ratio:3/2;border-radius:8px;background:#222;display:block;outline:2px solid transparent;outline-offset:1px}
+.look.on{color:var(--t1)}
+.look.on canvas{outline-color:var(--ac)}
+.seg2{display:flex;gap:4px;background:var(--p2);padding:3px;border-radius:10px;margin:8px 0}
+.seg2 button{flex:1;height:36px;border-radius:8px;color:var(--t2);font-size:14px}
+.seg2 button.on{background:var(--p3);color:var(--t1)}
+.asp{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0}
+.asp button{height:40px;border-radius:9px;border:1px solid var(--ln);color:var(--t2);font-size:14px}
+.asp button.on{background:var(--t1);color:#111;border-color:var(--t1)}
+.tog{display:flex;align-items:center;justify-content:space-between;min-height:48px;font-size:15px}
+.tog input{width:46px;height:28px;accent-color:var(--ac);flex:none}
+.tog label{padding-right:10px}
+.mlist{display:flex;flex-direction:column;gap:6px;margin:6px 0 10px}
+.mrow{display:flex;align-items:center;gap:4px;border:1px solid var(--ln);border-radius:10px;padding-left:4px}
+.mrow.on{border-color:var(--ac);background:#16213a}
+.mname{flex:1;height:44px;text-align:left;padding:0 10px;font-weight:500}
+.note b{color:var(--t1)}
+#view{cursor:default}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:14px;margin-top:10px}
+.kv span{color:var(--t3)}
+.note{font-size:13px;color:var(--t2);margin:8px 0}
+.stars{display:flex;gap:4px;margin:6px 0}
+.stars button{width:44px;height:44px;border-radius:10px;color:var(--t3)}
+.stars button.on{color:#ffd35a}
+.stars button.on svg{fill:currentColor}
+#strip{grid-row:2;grid-column:1;display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(8px + var(--sb));background:#101010;border-top:1px solid #000;scroll-snap-type:x proximity}
+#strip button{flex:none;width:70px;height:70px;border-radius:8px;overflow:hidden;background:var(--p2);outline:2px solid transparent;outline-offset:-2px;scroll-snap-align:center}
+#strip button img{width:100%;height:100%;object-fit:cover;display:block}
+#strip button.on{outline-color:var(--ac)}
+@media (max-width:900px),(orientation:portrait) and (max-width:1200px){
+  #edit{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto minmax(0,44%)}
+  #side{grid-row:3;grid-column:1;border-left:0;border-top:1px solid #000}
+  #strip{grid-row:2}
+  #hist{height:64px}
+  #strip button{width:56px;height:56px}
+  .looks{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+</style>
+<section id="edit" hidden>
+  <div id="view">
+    <div id="wrap"><canvas id="gl"></canvas><canvas id="ov"></canvas></div>
+    <div id="info" hidden></div>
+    <div id="bflag" hidden>Vorher</div>
+    <div id="busy" hidden>Foto wird geladen …</div>
+    <button class="navb" id="prev" aria-label="Vorheriges Foto"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
+    <button class="navb" id="next" aria-label="Nächstes Foto"><svg class="i" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+  <aside id="side">
+    <canvas id="hist" width="512" height="160"></canvas>
+    <nav id="ptabs"></nav>
+    <div id="pbody"></div>
+  </aside>
+  <div id="strip"></div>
+</section>
+
+<style>
+.dlg{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.box{background:var(--p1);border:1px solid var(--ln);border-radius:16px;width:min(480px,100%);max-height:100%;overflow:auto;padding:20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.box h2{margin:0 0 12px;font:600 21px "Inter Tight",Inter,sans-serif}
+.box .ft{display:flex;gap:8px;justify-content:flex-end;margin-top:18px;flex-wrap:wrap}
+.box label.f{display:block;font-size:14px;color:var(--t2);margin:12px 0 6px}
+.box img{display:block;max-width:100%;max-height:52vh;margin:6px auto 0;border-radius:6px}
+#toast{position:fixed;left:50%;bottom:calc(24px + var(--sb));transform:translateX(-50%);background:#f2f2f2;color:#111;padding:10px 16px;border-radius:12px;font-weight:500;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100% - 32px);text-align:center}
+#toast.show{opacity:1}
+</style>
+<div class="dlg" id="dx" hidden>
+  <div class="box" role="dialog" aria-labelledby="dx-h">
+    <h2 id="dx-h">Exportieren</h2>
+    <label class="f">Größe (lange Kante)</label>
+    <div class="seg2" id="dx-size"><button data-s="0" class="on">Original</button><button data-s="3840">3840</button><button data-s="2048">2048</button><button data-s="1080">1080</button></div>
+    <label class="f">Format</label>
+    <div class="seg2" id="dx-fmt"><button data-f="jpg" class="on">JPEG</button><button data-f="png">PNG</button><button data-f="webp">WebP</button></div>
+    <div class="sl" id="dx-qw"><div class="h"><label for="dx-q">Qualität</label><output id="dx-qv">92</output></div><input type="range" id="dx-q" min="60" max="100" value="92"></div>
+    <p class="note" id="dx-dim"></p>
+    <div class="ft"><button class="btn" id="dx-cancel">Abbrechen</button><button class="btn pri" id="dx-go">Exportieren</button></div>
+  </div>
+</div>
+<div class="dlg" id="dr" hidden>
+  <div class="box" role="dialog" aria-labelledby="dr-h">
+    <h2 id="dr-h">Fertig</h2>
+    <p class="note" id="dr-t"></p>
+    <img id="dr-img" alt="Exportiertes Foto">
+    <p class="note">Kein Download zu sehen? Das Bild gedrückt halten und <b>Bild herunterladen</b> wählen.</p>
+    <div class="ft"><button class="btn pri" id="dr-ok">Schließen</button></div>
+  </div>
+</div>
+<div id="toast" role="status"></div>
+
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const toastEl = $('#toast'); let toastT = 0;
+const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
+const ls = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+
+// ---------- IndexedDB: Vorschaubild-Cache und zuletzt geöffneter Ordner ----------
+let idb = null;
+const idbReady = new Promise(res => { try { const r = indexedDB.open('fotolabor', 1); r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('thumbs'); d.createObjectStore('kv'); }; r.onsuccess = () => { idb = r.result; res(); }; r.onerror = () => res(); } catch (e) { res(); } });
+const idbGet = (st, k) => new Promise(res => { if (!idb) return res(null); try { const q = idb.transaction(st).objectStore(st).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } });
+const idbPut = (st, k, v) => { if (!idb) return; try { idb.transaction(st, 'readwrite').objectStore(st).put(v, k); } catch (e) {} };
+
+// ---------- Dateitypen ----------
+const RAW = 'cr2 cr3 crw nef nrw arw srf sr2 dng raf orf rw2 rwl pef srw x3f 3fr iiq erf kdc dcr mrw mef'.split(' ');
+const IMG = 'jpg jpeg jpe png webp gif bmp avif heic heif tif tiff'.split(' ');
+const ext = n => { const i = n.lastIndexOf('.'); return i < 0 ? '' : n.slice(i + 1).toLowerCase(); };
+const isPhoto = n => { const e = ext(n); return (RAW.includes(e) || IMG.includes(e)) && !n.startsWith('._'); };
+const native = e => ['jpg', 'jpeg', 'jpe', 'png', 'webp', 'gif', 'bmp', 'avif', 'heic', 'heif'].includes(e);
+
+// ---------- EXIF lesen ----------
+function parseExif(u) {
+  let t = -1;
+  if (u[0] === 0xFF && u[1] === 0xD8) {
+    let p = 2;
+    while (p + 9 < u.length && u[p] === 0xFF) {
+      const m = u[p + 1], len = (u[p + 2] << 8) | u[p + 3];
+      if (m === 0xE1 && u[p + 4] === 0x45 && u[p + 5] === 0x78 && u[p + 6] === 0x69 && u[p + 7] === 0x66) { t = p + 10; break; }
+      if (m === 0xDA) break; p += 2 + len;
+    }
+  } else if ((u[0] === 0x49 && u[1] === 0x49) || (u[0] === 0x4D && u[1] === 0x4D)) t = 0;
+  if (t < 0) { // Exif-Block irgendwo im Kopf (z. B. Fuji RAF)
+    for (let i = 0; i < Math.min(u.length - 8, 400000); i++) if (u[i] === 0x45 && u[i + 1] === 0x78 && u[i + 2] === 0x69 && u[i + 3] === 0x66 && u[i + 4] === 0 && u[i + 5] === 0 && (u[i + 6] === 0x49 || u[i + 6] === 0x4D)) { t = i + 6; break; }
+  }
+  if (t < 0) return {};
+  const le = u[t] === 0x49, n = u.length;
+  const r16 = o => o + 1 < n ? (le ? u[o] | (u[o + 1] << 8) : (u[o] << 8) | u[o + 1]) : 0;
+  const r32 = o => o + 3 < n ? (le ? (u[o] | (u[o + 1] << 8) | (u[o + 2] << 16)) + u[o + 3] * 16777216 : u[o] * 16777216 + ((u[o + 1] << 16) | (u[o + 2] << 8) | u[o + 3])) : 0;
+  const out = {};
+  const rd = ifd => {
+    const base = t + ifd; const cnt = r16(base); if (!ifd || cnt > 400 || base + 2 + cnt * 12 > n) return 0; let sub = 0;
+    for (let i = 0; i < cnt; i++) {
+      const e = base + 2 + i * 12, tag = r16(e), type = r16(e + 2), c = r32(e + 4), vo = e + 8, off = t + r32(vo);
+      const str = () => { const o = c <= 4 ? vo : off; let s = ''; for (let k = 0; k < c && o + k < n; k++) { const ch = u[o + k]; if (!ch) break; s += String.fromCharCode(ch); } return s.trim(); };
+      const rat = () => { if (off + 7 >= n) return 0; const a = r32(off), b = r32(off + 4); return b ? a / b : 0; };
+      switch (tag) {
+        case 0x0112: out.ori = r16(vo); break;
+        case 0x010F: out.make = str(); break;
+        case 0x0110: out.model = str(); break;
+        case 0x0132: if (!out.date) out.date = str(); break;
+        case 0x8769: sub = r32(vo); break;
+        case 0x9003: out.date = str(); break;
+        case 0x829A: out.exp = rat(); break;
+        case 0x829D: out.f = rat(); break;
+        case 0x8827: out.iso = type === 3 ? r16(vo) : r32(vo); break;
+        case 0x920A: out.fl = rat(); break;
+        case 0xA434: out.lens = str(); break;
+      }
+    }
+    return sub;
+  };
+  const sub = rd(r32(t + 4)); if (sub) rd(sub);
+  if (!(out.ori >= 1 && out.ori <= 8)) out.ori = 1;
+  return out;
+}
+
+// ---------- eingebettete JPEGs finden (RAW-Vorschau, EXIF-Miniatur) ----------
+function jpegInfo(u, s) {
+  let p = s + 2; const n = u.length; let w = 0, h = 0, ok = false;
+  while (p + 3 < n) {
+    if (u[p] !== 0xFF) return null;
+    const m = u[p + 1];
+    if (m === 0xFF) { p++; continue; }
+    if (m === 0xD9) return ok && w ? { s, e: p + 2, w, h } : null;
+    if (m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { p += 2; continue; }
+    const len = (u[p + 2] << 8) | u[p + 3]; if (len < 2) return null;
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+      if (m > 0xC2) return null; // nur Baseline/Progressive, kein verlustfreies RAW-JPEG
+      if (p + 8 < n) { h = (u[p + 5] << 8) | u[p + 6]; w = (u[p + 7] << 8) | u[p + 8]; ok = true; }
+    }
+    p += 2 + len;
+    if (m === 0xDA) {
+      while (p + 1 < n) { if (u[p] === 0xFF) { const q = u[p + 1]; if (q === 0 || (q >= 0xD0 && q <= 0xD7)) { p += 2; continue; } if (q === 0xFF) { p++; continue; } break; } p++; }
+    }
+  }
+  return null;
+}
+function findJpegs(u) {
+  const r = [], n = u.length - 3;
+  for (let i = 0; i < n; i++) {
+    if (u[i] === 0xFF && u[i + 1] === 0xD8 && u[i + 2] === 0xFF) { const j = jpegInfo(u, i); if (j) r.push(j); }
+  }
+  return r.sort((a, b) => b.w * b.h - a.w * a.h);
+}
+async function decodeBest(u, minSide) {
+  for (const c of findJpegs(u)) {
+    if (Math.max(c.w, c.h) < minSide) break;
+    try { return await createImageBitmap(new Blob([u.subarray(c.s, c.e)], { type: 'image/jpeg' })); } catch (e) {}
+  }
+  return null;
+}
+
+// Ausrichtung anwenden und skalieren
+function orient(src, ori, maxSide) {
+  const sw = src.width, sh = src.height, sc = Math.min(1, maxSide / Math.max(sw, sh));
+  const W = Math.max(1, Math.round(sw * sc)), H = Math.max(1, Math.round(sh * sc)), swap = ori >= 5;
+  const cv = document.createElement('canvas'); cv.width = swap ? H : W; cv.height = swap ? W : H;
+  const x = cv.getContext('2d'); x.imageSmoothingQuality = 'high';
+  const T = { 1: [1, 0, 0, 1, 0, 0], 2: [-1, 0, 0, 1, W, 0], 3: [-1, 0, 0, -1, W, H], 4: [1, 0, 0, -1, 0, H], 5: [0, 1, 1, 0, 0, 0], 6: [0, 1, -1, 0, H, 0], 7: [0, -1, -1, 0, H, W], 8: [0, -1, 1, 0, 0, W] }[ori] || [1, 0, 0, 1, 0, 0];
+  x.setTransform(...T); x.drawImage(src, 0, 0, W, H);
+  return cv;
+}
+
+// ---------- Bibliothek ----------
+const L = { items: [], filter: 'all', sort: ls.get('fl:sort', 'name'), folder: '', size: ls.get('fl:size', 160), cur: -1, list: [] };
+const meta = ls.get('fl:meta', {}); // key -> {fav}
+const saveMeta = () => ls.set('fl:meta', meta);
+const keyOf = it => it.name + '|' + it.size + '|' + it.mtime;
+const edited = it => !!ls.get('fl:s:' + it.key, null);
+const grid = $('#grid'), emptyEl = $('#empty');
+grid.style.setProperty('--sz', L.size + 'px'); $('#zoom').value = L.size; $('#sort').value = L.sort;
+
+function addItems(arr) {
+  const seen = new Set(L.items.map(i => i.key));
+  let added = 0;
+  for (const a of arr) {
+    const it = { name: a.name, path: a.path || a.name, size: a.size, mtime: a.mtime, file: a.file || null, handle: a.handle || null };
+    it.folder = it.path.includes('/') ? it.path.slice(0, it.path.lastIndexOf('/')) : '';
+    it.raw = RAW.includes(ext(it.name)); it.key = keyOf(it);
+    if (seen.has(it.key)) continue; seen.add(it.key);
+    it.tstate = 0; it.thumb = null; L.items.push(it); added++;
+  }
+  if (added) { buildFolders(); render(); }
+  return added;
+}
+function filesToItems(files) {
+  const out = [];
+  for (const f of files) {
+    if (!isPhoto(f.name)) continue;
+    out.push({ name: f.name, path: f.webkitRelativePath || f.name, size: f.size, mtime: f.lastModified, file: f });
+  }
+  return out;
+}
+const getFile = async it => it.file || (it.file = await it.handle.getFile());
+
+function buildFolders() {
+  const fs = [...new Set(L.items.map(i => i.folder))].sort((a, b) => a.localeCompare(b, 'de'));
+  const sel = $('#folder');
+  sel.hidden = fs.length < 2;
+  sel.innerHTML = '<option value="">Alle Ordner (' + L.items.length + ')</option>' + fs.map(f => { const c = L.items.filter(i => i.folder === f).length; return '<option value="' + esc(f) + '">' + esc(f || '(oberste Ebene)') + ' (' + c + ')</option>'; }).join('');
+  sel.value = fs.includes(L.folder) ? L.folder : (L.folder = '');
+}
+function listed() {
+  let a = L.items.filter(i => (!L.folder || i.folder === L.folder) &&
+    (L.filter === 'all' || (L.filter === 'fav' && meta[i.key]?.fav) || (L.filter === 'ed' && edited(i)) || (L.filter === 'raw' && i.raw)));
+  const by = { name: (x, y) => x.path.localeCompare(y.path, 'de', { numeric: true }), new: (x, y) => y.mtime - x.mtime, old: (x, y) => x.mtime - y.mtime, size: (x, y) => y.size - x.size }[L.sort];
+  return a.sort(by);
+}
+const starSvg = '<svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>';
+const tObs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const it = L.list[+e.target.dataset.i]; if (it) want(it, e.target); } }, { root: grid, rootMargin: '700px 0px' });
+function render() {
+  const has = L.items.length > 0;
+  emptyEl.hidden = has; $('#lbar').hidden = !has;
+  L.list = listed();
+  $('#lcount').textContent = L.list.length + ' Fotos';
+  tObs.disconnect();
+  grid.querySelectorAll('.tile,.none').forEach(n => n.remove());
+  if (!has) return;
+  if (!L.list.length) { grid.insertAdjacentHTML('beforeend', '<p class="none" style="grid-column:1/-1;color:var(--t2)">Keine Fotos für diesen Filter.</p>'); return; }
+  const html = L.list.map((it, i) => {
+    const b = (it.raw ? '<span class="bdg">' + esc(ext(it.name).toUpperCase()) + '</span>' : '') + (edited(it) ? '<span class="bdg ed">bearbeitet</span>' : '');
+    const img = it.thumb ? '<img class="ok" src="' + it.thumb + '" alt="">' : it.tstate === 3 ? '<span class="bad">Keine Vorschau möglich</span>' : '<img alt="">';
+    return '<div class="tile' + (it === cur ? ' cur' : '') + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ' bearbeiten"><div class="fr' + (it.thumb || it.tstate === 3 ? '' : ' wait') + '">' + img + '<span class="badges">' + b + '</span><button class="star' + (meta[it.key]?.fav ? ' on' : '') + '" aria-label="Favorit">' + starSvg + '</button></div><span class="nm">' + esc(it.name) + '</span></div>';
+  }).join('');
+  grid.insertAdjacentHTML('beforeend', html);
+  grid.querySelectorAll('.tile').forEach(t => tObs.observe(t));
+}
+function tileOf(it) { const i = L.list.indexOf(it); return i < 0 ? null : grid.querySelector('.tile[data-i="' + i + '"]'); }
+function paintTile(it) {
+  const t = tileOf(it); if (!t) return; const fr = t.querySelector('.fr');
+  fr.classList.remove('wait');
+  if (it.thumb) { const im = fr.querySelector('img') || fr.insertBefore(document.createElement('img'), fr.firstChild); im.onload = () => im.classList.add('ok'); im.src = it.thumb; }
+  else if (it.tstate === 3) { const im = fr.querySelector('img'); if (im) im.remove(); if (!fr.querySelector('.bad')) fr.insertAdjacentHTML('afterbegin', '<span class="bad">Keine Vorschau möglich</span>'); }
+  if (!$('#edit').hidden) updateStrip(it);
+}
+
+// Vorschaubild-Warteschlange: sichtbare Bilder zuerst, drei gleichzeitig
+const queue = []; let running = 0, doneN = 0, totalN = 0;
+function want(it) { if (it.tstate) return; it.tstate = 1; queue.push(it); totalN++; pump(); }
+function pump() {
+  while (running < 3 && queue.length) {
+    const it = queue.pop(); running++;
+    makeThumb(it).catch(() => { it.tstate = 3; }).finally(() => { running--; doneN++; if (it.tstate !== 3) it.tstate = 2; paintTile(it); progress(); pump(); });
+  }
+  progress();
+}
+function progress() {
+  const st = $('#lstat'), busy = running + queue.length;
+  st.hidden = !busy;
+  if (busy) { $('#lstat-t').textContent = 'Vorschaubilder werden erstellt … ' + doneN + ' von ' + totalN; $('#lstat-b').style.width = (100 * doneN / Math.max(1, totalN)) + '%'; }
+  else { doneN = totalN = 0; }
+}
+async function makeThumb(it) {
+  await idbReady;
+  const c = await idbGet('thumbs', it.key);
+  if (c && c.blob) { it.thumb = URL.createObjectURL(c.blob); it.exif = c.exif || {}; return; }
+  const f = await getFile(it), e = ext(it.name);
+  const head = new Uint8Array(await f.slice(0, 262144).arrayBuffer());
+  const ex = parseExif(head); it.exif = ex;
+  let bmp = await decodeBest(head, 300), baked = false;
+  if (!bmp && native(e) && !it.raw) {
+    try { bmp = await createImageBitmap(f, { resizeWidth: 420, resizeQuality: 'medium' }); baked = true; } catch (er) { try { bmp = await createImageBitmap(f); baked = true; } catch (er2) {} }
+  }
+  if (!bmp && (it.raw || e === 'tif' || e === 'tiff')) {
+    const mid = new Uint8Array(await f.slice(0, 6 * 1048576).arrayBuffer());
+    bmp = await decodeBest(mid, 300);
+    if (!bmp && f.size > mid.length) bmp = await decodeBest(new Uint8Array(await f.arrayBuffer()), 300);
+    if (!bmp) bmp = await decodeBest(mid, 0);
+  }
+  if (!bmp) bmp = await decodeBest(head, 0);
+  if (!bmp) { it.tstate = 3; return; }
+  const cv = orient(bmp, baked ? 1 : ex.ori, 420); bmp.close && bmp.close();
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .82));
+  it.thumb = URL.createObjectURL(blob);
+  idbPut('thumbs', it.key, { blob, exif: ex });
+}
+
+// Ordner/Dateien öffnen
+const inFrame = (() => { try { return window.self !== window.top; } catch (e) { return true; } })();
+const canPickDir = 'showDirectoryPicker' in window && !inFrame;
+async function scanDir(dh, prefix, out) {
+  for await (const [name, h] of dh.entries()) {
+    if (name.startsWith('.')) continue;
+    if (h.kind === 'directory') await scanDir(h, prefix + name + '/', out);
+    else if (isPhoto(name)) { out.push({ handle: h, path: prefix + name, name }); if (out.length % 100 === 0) { $('#lstat').hidden = false; $('#lstat-t').textContent = 'Ordner wird gelesen … ' + out.length + ' Fotos gefunden'; } }
+  }
+}
+async function openHandle(dh) {
+  const raw = []; $('#lstat').hidden = false; $('#lstat-t').textContent = 'Ordner wird gelesen …';
+  await scanDir(dh, dh.name + '/', raw);
+  const out = [];
+  for (let i = 0; i < raw.length; i += 40) {
+    const part = await Promise.all(raw.slice(i, i + 40).map(async r => { try { const f = await r.handle.getFile(); return { name: r.name, path: r.path, size: f.size, mtime: f.lastModified, file: f, handle: r.handle }; } catch (e) { return null; } }));
+    out.push(...part.filter(Boolean));
+  }
+  progress();
+  const n = addItems(out); toast(n ? n + ' Fotos aus „' + dh.name + '“ geladen' : 'Keine neuen Fotos in diesem Ordner gefunden');
+}
+async function pickFolder() {
+  if (canPickDir) {
+    try { const dh = await window.showDirectoryPicker({ id: 'fotos', mode: 'read' }); idbPut('kv', 'lastDir', dh); await openHandle(dh); return; }
+    catch (e) { if (e.name === 'AbortError') return; }
+  }
+  $('#in-dir').click();
+}
+function onInput(e) { const fl = [...e.target.files]; e.target.value = ''; if (!fl.length) return; const n = addItems(filesToItems(fl)); toast(n ? n + ' Fotos geladen' : 'Keine Fotos gefunden (unterstützt: JPEG, PNG, WebP, HEIC, RAW)'); }
+['#in-dir', '#in-files', '#in-gal'].forEach(s => $(s).addEventListener('change', onInput));
+$('#o-folder').onclick = $('#b-more-folder').onclick = pickFolder;
+$('#o-files').onclick = $('#b-more-files').onclick = () => $('#in-files').click();
+$('#o-gal').onclick = () => $('#in-gal').click();
+$('#b-clear').onclick = () => { L.items.forEach(i => i.thumb && URL.revokeObjectURL(i.thumb)); L.items = []; queue.length = 0; L.folder = ''; setCur(null); render(); buildFolders(); switchView('lib'); };
+(async () => {
+  if (!canPickDir) return; await idbReady; const dh = await idbGet('kv', 'lastDir'); if (!dh) return;
+  const r = $('#recent'); r.hidden = false;
+  r.innerHTML = '<button class="btn pri" id="o-last">Zuletzt geöffnet: „' + esc(dh.name) + '“ wieder öffnen</button>';
+  $('#o-last').onclick = async () => { try { if ((await dh.queryPermission({ mode: 'read' })) !== 'granted' && (await dh.requestPermission({ mode: 'read' })) !== 'granted') return; await openHandle(dh); } catch (e) { toast('Ordner nicht mehr erreichbar. Ist der Stick angesteckt?'); } };
+})();
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => {
+  e.preventDefault(); const out = [];
+  const walk = (en, pre) => new Promise(res => { if (en.isFile) en.file(f => { if (isPhoto(f.name)) out.push({ name: f.name, path: pre + f.name, size: f.size, mtime: f.lastModified, file: f }); res(); }, res); else if (en.isDirectory) { const rd = en.createReader(), all = []; const next = () => rd.readEntries(async b => { if (!b.length) { for (const c of all) await walk(c, pre + en.name + '/'); res(); } else { all.push(...b); next(); } }, res); next(); } else res(); });
+  for (const i of e.dataTransfer.items) { const en = i.webkitGetAsEntry && i.webkitGetAsEntry(); if (en) await walk(en, ''); }
+  addItems(out);
+});
+
+$('#filt').onclick = e => { const b = e.target.closest('.chip'); if (!b) return; L.filter = b.dataset.f; $('#filt').querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c === b)); render(); };
+$('#sort').onchange = e => { L.sort = e.target.value; ls.set('fl:sort', L.sort); render(); };
+$('#folder').onchange = e => { L.folder = e.target.value; render(); };
+$('#zoom').oninput = e => { L.size = +e.target.value; grid.style.setProperty('--sz', L.size + 'px'); ls.set('fl:size', L.size); };
+grid.addEventListener('click', e => {
+  const t = e.target.closest('.tile'); if (!t) return; const it = L.list[+t.dataset.i];
+  if (e.target.closest('.star')) { const m = meta[it.key] || (meta[it.key] = {}); m.fav = !m.fav; saveMeta(); e.target.closest('.star').classList.toggle('on', m.fav); return; }
+  openPhoto(it);
+});
+grid.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tile')) { e.preventDefault(); openPhoto(L.list[+e.target.dataset.i]); } });
+
+// ---------- Ansicht wechseln ----------
+function switchView(v) {
+  $('#lib').hidden = v !== 'lib'; $('#edit').hidden = v !== 'edit'; $('#etools').hidden = v !== 'edit';
+  $('#vseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v === 'edit') { layout(); requestDraw(); }
+  if (v === 'lib' && cur) { const t = tileOf(cur); grid.querySelectorAll('.tile.cur').forEach(n => n.classList.remove('cur')); if (t) { t.classList.add('cur'); t.scrollIntoView({ block: 'nearest' }); } }
+}
+$('#vseg').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) switchView(b.dataset.v); };
+
+// ============================================================
+// Entwicklungs-Engine (WebGL)
+// ============================================================
+const cv = $('#gl'), ov = $('#ov');
+const gl = cv.getContext('webgl', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false }) || cv.getContext('experimental-webgl');
+const MAXT = gl ? Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), 16384) : 4096;
+const VS = 'attribute vec2 a;varying vec2 vUv;void main(){vUv=vec2(a.x*.5+.5,.5-a.y*.5);gl_Position=vec4(a,0.,1.);}';
+const FS = `precision highp float;
+varying vec2 vUv;
+uniform sampler2D uImg,uBlur,uM0,uM1,uM2,uM3; uniform vec2 uTex,uBTex,uOut; uniform mat3 uGeo; uniform vec4 uTile;
+uniform float uNeutral,uExp,uCon,uHi,uSh,uWh,uBl,uTemp,uTint,uVib,uSat,uClar,uDehaze,uSharp,uVig,uGrain,uGrainSc,uFade,uBW,uSeed,uHslOn,uBal,uNRL,uNRC,uAsp,uShowM,uNS;
+uniform float uHH[8],uHS[8],uHL[8]; uniform vec3 uSpS,uSpH;
+uniform vec4 uMT[4],uMA[4],uJ1[4],uJ2[4],uJ3[4],uSP[40],uSO[40];
+uniform sampler2D uLq; uniform vec2 uLqS; uniform float uLqOn;
+vec2 lqAt(vec2 uv){vec4 t=texture2D(uLq,uv); return vec2(t.r*65280.+t.g*255.,t.b*65280.+t.a*255.)/131070.-.25;}
+vec2 lq(vec2 s){vec2 f=s*uLqS-.5; vec2 i=floor(f); vec2 r=f-i; vec2 c0=(i+.5)/uLqS, ex=vec2(1./uLqS.x,0.), ey=vec2(0.,1./uLqS.y); return mix(mix(lqAt(c0),lqAt(c0+ex),r.x),mix(lqAt(c0+ey),lqAt(c0+ex+ey),r.x),r.y);}
+const vec3 LW=vec3(.2126,.7152,.0722);
+float luma(vec3 c){return dot(c,LW);}
+vec3 lin(vec3 c){return pow(max(c,0.),vec3(2.2));}
+vec3 gam(vec3 c){return pow(max(c,0.),vec3(1./2.2));}
+float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
+vec3 rgb2hsv(vec3 c){vec4 K=vec4(0.,-1./3.,2./3.,-1.);vec4 p=mix(vec4(c.bg,K.wz),vec4(c.gb,K.xy),step(c.b,c.g));vec4 q=mix(vec4(p.xyw,c.r),vec4(c.r,p.yzx),step(p.x,c.r));float d=q.x-min(q.w,q.y);return vec3(abs(q.z+(q.w-q.y)/(6.*d+1e-10)),d/(q.x+1e-10),q.x);}
+vec3 hsv2rgb(vec3 c){vec4 K=vec4(1.,2./3.,1./3.,3.);vec3 p=abs(fract(c.xxx+K.xyz)*6.-K.www);return c.z*mix(K.xxx,clamp(p-K.xxx,0.,1.),c.y);}
+float cen(int i){return i==0?0.:i==1?30.:i==2?60.:i==3?120.:i==4?180.:i==5?225.:i==6?270.:315.;}
+float mtex(int i,vec2 s){if(i==0)return texture2D(uM0,s).a;if(i==1)return texture2D(uM1,s).a;if(i==2)return texture2D(uM2,s).a;return texture2D(uM3,s).a;}
+float mw(vec4 t,vec4 A,float tx,vec2 s){ if(t.x<.5)return 0.; float w;
+  if(t.x<1.5) w=tx;
+  else if(t.x<2.5){vec2 as=vec2(uAsp,1.); vec2 a=A.xy*as, d=A.zw*as-a; float tt=dot(s*as-a,d)/max(dot(d,d),1e-8); w=1.-smoothstep(0.,1.,tt);}
+  else {vec2 q=(s-A.xy)/max(A.zw,vec2(1e-5)); float f=clamp(t.z,.02,1.); w=1.-smoothstep(1.-f,1.,length(q));}
+  return t.y>.5?1.-w:w;}
+void main(){
+  vec2 p=uTile.xy+vUv*uTile.zw;
+  vec3 hs=uGeo*vec3(p,1.); vec2 s=hs.xy/hs.z;
+  if(uLqOn>.5) s+=lq(s);
+  if(s.x<0.||s.y<0.||s.x>1.||s.y>1.){gl_FragColor=vec4(0.,0.,0.,1.);return;}
+  vec3 c=texture2D(uImg,s).rgb;
+  if(uNeutral>.5){gl_FragColor=vec4(c,1.);return;}
+  vec4 j1=vec4(0.),j2=vec4(0.),j3=vec4(0.); float sw=0.;
+  for(int i=0;i<4;i++){float w=mw(uMT[i],uMA[i],mtex(i,s),s); j1+=w*uJ1[i]; j2+=w*uJ2[i]; j3+=w*uJ3[i]; if(float(i)==uShowM) sw=w;}
+  if(uNRL>0.||uNRC>0.){
+    float y0=luma(c); vec3 ch=c-vec3(y0); float yn=y0;
+    if(uNRL>0.){vec3 acc=vec3(0.); float ws=0.; float sr=.012+uNRL*.11; float is2=1./(2.*sr*sr);
+      for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 o=vec2(float(i),float(j)); vec3 t=texture2D(uImg,s+o*uTex*1.4).rgb; float dy=luma(t)-y0; float w=exp(-dot(o,o)*.2-dy*dy*is2); acc+=t*w; ws+=w;}
+      yn=mix(y0,luma(acc/ws),min(uNRL*1.4,1.));}
+    if(uNRC>0.){vec3 ca=vec3(0.); float cw=0.;
+      for(int j=-2;j<=2;j++)for(int i=-2;i<=2;i++){vec2 o=vec2(float(i),float(j)); vec3 t=texture2D(uImg,s+o*uTex*(1.5+uNRC*3.5)).rgb; float dy=luma(t)-y0; float w=exp(-dot(o,o)*.1-dy*dy*30.); ca+=(t-vec3(luma(t)))*w; cw+=w;}
+      ch=mix(ch,ca/cw,min(uNRC*1.5,1.));}
+    c=vec3(yn)+ch;}
+  float shp=uSharp+j3.x;
+  if(shp>0.){vec3 n=texture2D(uImg,s+vec2(uTex.x,0.)).rgb+texture2D(uImg,s-vec2(uTex.x,0.)).rgb+texture2D(uImg,s+vec2(0.,uTex.y)).rgb+texture2D(uImg,s-vec2(0.,uTex.y)).rgb;
+    float d=luma(texture2D(uImg,s).rgb)-luma(n)*.25; float gate=smoothstep(uNRL*.012,uNRL*.045+1e-4,abs(d)); c+=vec3(d*shp*1.8/(1.+abs(d)*5.))*gate;}
+  else if(shp<0.){vec3 n=vec3(0.); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){n+=texture2D(uImg,s+vec2(float(i),float(j))*uTex*2.5).rgb;} c=mix(c,n/9.,min(-shp,1.));}
+  float hw=0.; vec3 hc=c;
+  for(int i=0;i<40;i++){if(float(i)>=uNS)break; vec4 q=uSP[i]; float r=length((s-q.xy)*vec2(uAsp,1.))/q.z;
+    if(r<1.){float w=1.-smoothstep(.5,1.,r); if(w>hw){vec2 so=s+uSO[i].xy; vec3 l1=texture2D(uBlur,s).rgb, l2=texture2D(uBlur,so).rgb; hc=texture2D(uImg,so).rgb*clamp((l1+.03)/(l2+.03),vec3(.92),vec3(1.08)); hw=w;}}}
+  c=mix(c,clamp(hc,0.,1.),hw);
+  float EXP=uExp+j1.x,CON=uCon+j1.y,HI=uHi+j1.z,SH=uSh+j1.w,TEMP=uTemp+j2.x,TINT=uTint+j2.y,SAT=uSat+j2.z,CLAR=uClar+j2.w;
+  vec3 b=(texture2D(uBlur,s+uBTex*vec2(.6,.6)).rgb+texture2D(uBlur,s+uBTex*vec2(-.6,.6)).rgb+texture2D(uBlur,s+uBTex*vec2(.6,-.6)).rgb+texture2D(uBlur,s+uBTex*vec2(-.6,-.6)).rgb)*.25;
+  vec3 l=lin(c), bl=lin(b);
+  vec3 wb=vec3(exp2(.55*TEMP+.12*TINT),exp2(-.32*TINT),exp2(-.55*TEMP+.12*TINT)); wb/=dot(wb,LW);
+  float ex=exp2(EXP); l*=wb*ex; bl*=wb*ex;
+  if(uDehaze!=0.){float k=uDehaze*.3; float A=luma(bl); l=max((l-A*k)/(1.-k),0.); bl=max((bl-A*k)/(1.-k),0.);}
+  vec3 g=gam(l); float by=pow(max(luma(bl),0.),1./2.2);
+  float hm=smoothstep(.4,.95,by), sm=1.-smoothstep(.05,.6,by);
+  float tg=exp2(SH*sm*1.1+HI*hm*.9); g*=tg; by*=tg;
+  float y=luma(g);
+  if(CLAR!=0.){float mid=1.-abs(2.*clamp(y,0.,1.)-1.); float d=y-by; float nd=d*CLAR*1.3*(.35+.65*mid)/(1.+abs(d)*3.); float y2=max(y+nd,0.); g=mix(g+vec3(nd),g*(y2/max(y,1e-3)),smoothstep(.02,.1,y));}
+  float bp=-uBl*.07, wp=1.-uWh*.18; g=(g-bp)/(wp-bp);
+  y=luma(g); float yc=clamp(y,0.,1.); float sc=yc*yc*(3.-2.*yc);
+  float y2=(CON>=0.?mix(yc,sc,min(CON,1.5)):mix(yc,.5+(yc-.5)*.55,min(-CON,1.)))+(y-yc);
+  g=mix(g+vec3(y2-y),g*(y2/max(y,1e-3)),smoothstep(.02,.1,y));
+  vec3 kn=max(g-.85,0.); g=min(g,.85)+kn/(1.+kn/.15);
+  y=luma(g); float mx=max(g.r,max(g.g,g.b)), mn=min(g.r,min(g.g,g.b));
+  float vib=uVib*(1.-smoothstep(0.,.6,mx-mn));
+  g=vec3(y)+(g-vec3(y))*max(0.,1.+SAT+vib+uDehaze*.15);
+  if(uHslOn>.5){vec3 h=rgb2hsv(clamp(g,0.,1.)); float hd=h.x*360.; float dh=0.,ds=0.,dl=0.,ws=0.;
+    for(int i=0;i<8;i++){float d=mod(hd-cen(i)+540.,360.)-180.; float w=max(0.,1.-abs(d)/42.); w=w*w*(3.-2.*w); dh+=w*uHH[i]; ds+=w*uHS[i]; dl+=w*uHL[i]; ws+=w;}
+    if(ws>1.){dh/=ws;ds/=ws;dl/=ws;}
+    float cw=smoothstep(.03,.18,h.y);
+    h.x=fract(h.x+dh*30./360.*cw+1.); h.y=clamp(h.y*(1.+ds*cw),0.,1.); h.z*=1.+dl*.4*cw; g=hsv2rgb(h);}
+  if(uBW>.5){g=vec3(dot(g,vec3(.3,.59,.11)));}
+  y=luma(g);
+  g+=uSpS*(1.-smoothstep(0.,.62+uBal*.3,y))+uSpH*smoothstep(.38+uBal*.3,1.,y);
+  g=mix(g,vec3(.07)+g*.86,uFade);
+  if(uVig!=0.){vec2 q=p-.5; float as=uOut.x/uOut.y; q.x*=as; float r=length(q)/length(vec2(.5*as,.5)); float v=smoothstep(.3,1.05,r); g=uVig<0.?g*(1.+uVig*v*.95):mix(g,vec3(1.),uVig*v*.6);}
+  if(uGrain>0.){vec2 gp=floor(p*uOut/uGrainSc); float n=hash(gp+uSeed)+hash(gp*1.37+uSeed+7.1)-1.; float yy=clamp(luma(g),0.,1.); g+=vec3(n*uGrain*.17*(.35+.65*(1.-abs(2.*yy-1.))));}
+  g=clamp(g,0.,1.);
+  if(sw>0.) g=mix(g,vec3(1.,.18,.12),sw*.5);
+  gl_FragColor=vec4(g,1.);
+}`;
+let prog = null, U = {}, quad = null;
+function initGL() {
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o)); return o; };
+  prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.bindAttribLocation(prog, 0, 'a'); gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  const n = gl.getProgramParameter(prog, gl.ACTIVE_UNIFORMS);
+  for (let i = 0; i < n; i++) { const a = gl.getActiveUniform(prog, i), nm = a.name.replace('[0]', ''); U[nm] = gl.getUniformLocation(prog, a.name); }
+  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+}
+function tex(src) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+function fbo(w, h) {
+  const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const f = gl.createFramebuffer(); gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+  return { f, t, w, h, free() { gl.deleteFramebuffer(f); gl.deleteTexture(t); } };
+}
+function readFbo(F, w, h) { const px = new Uint8Array(w * h * 4); gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px); return px; }
+
+// ---------- Einstellungen ----------
+const DEF = { exp: 0, con: 0, hi: 0, sh: 0, wh: 0, bl: 0, temp: 0, tint: 0, vib: 0, sat: 0, clar: 0, dehaze: 0, sharp: 20, vig: 0, grain: 0, fade: 0, bw: 0,
+  hh: [0, 0, 0, 0, 0, 0, 0, 0], hs: [0, 0, 0, 0, 0, 0, 0, 0], hl: [0, 0, 0, 0, 0, 0, 0, 0], spSH: 210, spSA: 0, spHH: 40, spHA: 0, bal: 0,
+  rot: 0, flip: 0, ang: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, look: '', nrl: 0, nrc: 0, masks: [], spots: [], pv: 0, ph: 0, liq: [] };
+const clone = o => JSON.parse(JSON.stringify(o));
+const LOOKS = [
+  ['Original', {}],
+  ['Natürlich', { vib: 15, con: 10, clar: 8 }],
+  ['Kräftig', { con: 25, vib: 35, sat: 8, clar: 15 }],
+  ['Landschaft', { dehaze: 22, vib: 30, clar: 20, hi: -20, sh: 15 }],
+  ['Warm', { temp: 25, vib: 10, sh: 5 }],
+  ['Kühl', { temp: -25, tint: 4, con: 5 }],
+  ['Sonnenuntergang', { temp: 35, tint: 12, vib: 22, hi: -15 }],
+  ['Film warm', { fade: 22, temp: 10, sat: -10, con: -5, grain: 18, spSH: 200, spSA: 22, spHH: 35, spHA: 25 }],
+  ['Film klassisch', { con: 22, sat: 12, fade: 8, grain: 12, spSH: 220, spSA: 15, spHH: 45, spHA: 15 }],
+  ['Kino', { con: 15, sat: -8, spSH: 190, spSA: 40, spHH: 32, spHA: 35, vig: -15 }],
+  ['Matt', { fade: 40, con: -15, sat: -15 }],
+  ['Vintage', { fade: 30, temp: 18, sat: -25, vig: -35, grain: 25, spHH: 40, spHA: 20 }],
+  ['Porträt weich', { clar: -18, vib: 8, sh: 12, hl: [8, 12, 0, 0, 0, 0, 0, 0], temp: 5 }],
+  ['S/W klassisch', { bw: 1, con: 15 }],
+  ['S/W Kontrast', { bw: 1, con: 45, clar: 30, bl: -20, wh: 10 }],
+  ['S/W weich', { bw: 1, fade: 28, con: -10, grain: 15 }],
+];
+function applyLook(base, i) {
+  const s = clone(base), keep = { rot: s.rot, flip: s.flip, ang: s.ang, crop: s.crop, sharp: s.sharp, exp: s.exp, wh: s.wh, bl: s.bl, nrl: s.nrl, nrc: s.nrc, masks: s.masks, spots: s.spots, pv: s.pv, ph: s.ph, liq: s.liq };
+  Object.assign(s, clone(DEF), keep, clone(LOOKS[i][1])); s.look = LOOKS[i][0];
+  if (LOOKS[i][1].sharp == null) s.sharp = keep.sharp;
+  return s;
+}
+const hsv2rgb = (h, s, v) => { const f = n => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); }; return [f(5), f(3), f(1)]; };
+function uniforms(S, o) {
+  gl.uniform1f(U.uNeutral, o.neutral ? 1 : 0);
+  const f = (k, v) => U[k] && gl.uniform1f(U[k], v);
+  f('uExp', S.exp); f('uCon', S.con / 100); f('uHi', S.hi / 100); f('uSh', S.sh / 100); f('uWh', S.wh / 100); f('uBl', S.bl / 100);
+  f('uTemp', S.temp / 100); f('uTint', S.tint / 100); f('uVib', S.vib / 100); f('uSat', S.sat / 100); f('uClar', S.clar / 100); f('uDehaze', S.dehaze / 100);
+  f('uSharp', S.sharp / 100 * (o.sharpScale || 1)); f('uVig', S.vig / 100); f('uGrain', S.grain / 100); f('uFade', S.fade / 100); f('uBW', S.bw); f('uBal', S.bal / 100);
+  f('uSeed', 17.3); f('uGrainSc', Math.max(1, Math.max(o.outW, o.outH) / 1700));
+  const on = [...S.hh, ...S.hs, ...S.hl].some(v => v); f('uHslOn', on ? 1 : 0);
+  gl.uniform1fv(U.uHH, S.hh.map(v => v / 100)); gl.uniform1fv(U.uHS, S.hs.map(v => v / 100)); gl.uniform1fv(U.uHL, S.hl.map(v => v / 100));
+  const sp = (h, a) => { const c = hsv2rgb(h, 1, 1), y = .2126 * c[0] + .7152 * c[1] + .0722 * c[2]; return c.map(v => (v - y) * a / 100 * .16); };
+  gl.uniform3fv(U.uSpS, sp(S.spSH, S.spSA)); gl.uniform3fv(U.uSpH, sp(S.spHH, S.spHA));
+  f('uNRL', (S.nrl || 0) / 100); f('uNRC', (S.nrc || 0) / 100); f('uAsp', P.W / P.H);
+  const MT = new Float32Array(16), MA = new Float32Array(16), J1 = new Float32Array(16), J2 = new Float32Array(16), J3 = new Float32Array(16);
+  (S.masks || []).slice(0, 4).forEach((m, i) => {
+    const t = m.type === 'brush' ? 1 : m.g ? (m.type === 'lin' ? 2 : 3) : 0;
+    MT.set([t, m.inv ? 1 : 0, (m.f == null ? 50 : m.f) / 100, 0], i * 4); if (m.g) MA.set(m.g, i * 4);
+    const a = m.adj; J1.set([a.exp, a.con / 100, a.hi / 100, a.sh / 100], i * 4); J2.set([a.temp / 100, a.tint / 100, a.sat / 100, a.clar / 100], i * 4); J3.set([a.sharp / 100, 0, 0, 0], i * 4);
+  });
+  const v4 = (k, a) => U[k] && gl.uniform4fv(U[k], a);
+  v4('uMT', MT); v4('uMA', MA); v4('uJ1', J1); v4('uJ2', J2); v4('uJ3', J3);
+  const SP = new Float32Array(160), SO = new Float32Array(160), sp2 = (S.spots || []).slice(0, 40);
+  sp2.forEach((q, i) => { SP.set([q.x, q.y, q.r, 0], i * 4); SO.set([q.dx, q.dy, 0, 0], i * 4); });
+  v4('uSP', SP); v4('uSO', SO); f('uNS', sp2.length);
+  f('uShowM', o.show && showMask && tab === 'lokal' && selM >= 0 ? selM : -1);
+  f('uLqOn', S.liq.length && P.lq && P.lq.tex ? 1 : 0); if (U.uLqS && P.lq) gl.uniform2f(U.uLqS, P.lq.W, P.lq.H);
+}
+// Geometrie: Ausgabe-UV -> Quell-UV
+function frameDims(S, W, H) { return S.rot % 2 ? [H, W] : [W, H]; }
+const geoCache = { key: '', k: 1 };
+function geoChain(S, W, H, crop, k) {
+  const [FW, FH] = frameDims(S, W, H), a = S.ang * Math.PI / 180, co = Math.cos(a), si = Math.sin(a), c = crop;
+  const pv = -(S.pv || 0) / 100 * .9, ph = -(S.ph || 0) / 100 * .9;
+  const mul = (A, B) => { const r = new Array(9); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) r[i * 3 + j] = A[i * 3] * B[j] + A[i * 3 + 1] * B[3 + j] + A[i * 3 + 2] * B[6 + j]; return r; };
+  const sc = (x, y) => [x, 0, 0, 0, y, 0, 0, 0, 1], tr = (x, y) => [1, 0, x, 0, 1, y, 0, 0, 1];
+  const steps = [
+    [c.w, 0, c.x, 0, c.h, c.y, 0, 0, 1], sc(FW, FH), tr(-FW / 2, -FH / 2), sc(1 / FH / k, 1 / FH / k),
+    [co, si, 0, -si, co, 0, 0, 0, 1], [1, 0, 0, 0, 1, 0, ph, pv, 1],
+    sc(FH, FH), tr(FW / 2, FH / 2), sc(1 / FW, 1 / FH),
+    S.flip ? [-1, 0, 1, 0, 1, 0, 0, 0, 1] : sc(1, 1),
+    [[1, 0, 0, 0, 1, 0, 0, 0, 1], [0, 1, 0, -1, 0, 1, 0, 0, 1], [-1, 0, 1, 0, -1, 1, 0, 0, 1], [0, -1, 1, 1, 0, 0, 0, 0, 1]][S.rot & 3]
+  ];
+  let M = sc(1, 1); for (const st of steps) M = mul(st, M);
+  return M;
+}
+function fitK(S, W, H) {
+  const key = [S.ang, S.pv, S.ph, S.rot, S.flip, W, H].join();
+  if (geoCache.key === key) return geoCache.k;
+  const full = { x: 0, y: 0, w: 1, h: 1 };
+  const ok = k => { const M = geoChain(S, W, H, full, k); for (const [x, y] of [[0, 0], [1, 0], [0, 1], [1, 1], [.5, 0], [.5, 1], [0, .5], [1, .5]]) { const z = M[6] * x + M[7] * y + M[8]; if (z <= 1e-6) return false; const u = (M[0] * x + M[1] * y + M[2]) / z, v = (M[3] * x + M[4] * y + M[5]) / z; if (u < -1e-4 || v < -1e-4 || u > 1 + 1e-4 || v > 1 + 1e-4) return false; } return true; };
+  let k = 1;
+  if (!ok(1)) { let lo = 1, hi = 8; for (let i = 0; i < 32; i++) { const m = (lo + hi) / 2; if (ok(m)) hi = m; else lo = m; } k = hi; }
+  geoCache.key = key; geoCache.k = k; return k;
+}
+function geo(S, W, H, crop) {
+  const M = geoChain(S, W, H, crop || S.crop, fitK(S, W, H));
+  return new Float32Array([M[0], M[3], M[6], M[1], M[4], M[7], M[2], M[5], M[8]]);
+}
+function outDims(S, W, H, crop) { const [FW, FH] = frameDims(S, W, H), c = crop || S.crop; return [Math.max(1, Math.round(c.w * FW)), Math.max(1, Math.round(c.h * FH))]; }
+
+function drawTo(target, texI, tw, th, S, o) {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target ? target.f : null);
+  gl.viewport(0, 0, o.vw, o.vh);
+  gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, texI); gl.uniform1i(U.uImg, 0);
+  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P.blurT); gl.uniform1i(U.uBlur, 1);
+  for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, (S.masks[i] && S.masks[i].type === 'brush' && P.mT[i]) || P.dummy); if (U['uM' + i]) gl.uniform1i(U['uM' + i], 2 + i); }
+  gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, (P.lq && P.lq.tex) || P.dummy); if (U.uLq) gl.uniform1i(U.uLq, 6);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.uniform2f(U.uTex, 1 / tw, 1 / th); gl.uniform2f(U.uBTex, 1 / P.bw, 1 / P.bh); gl.uniform2f(U.uOut, o.outW, o.outH);
+  gl.uniformMatrix3fv(U.uGeo, false, geo(S, P.W, P.H, o.crop));
+  gl.uniform4fv(U.uTile, o.tile || [0, 0, 1, 1]);
+  uniforms(S, o);
+  gl.drawArrays(gl.TRIANGLES, 0, 3);
+}
+
+// ---------- aktuelles Foto ----------
+let cur = null;
+const P = { W: 0, H: 0, full: null, prevT: null, blurT: null, fullT: null, bw: 1, bh: 1, pw: 1, ph: 1, mT: [], mc: [], MW: 1, MH: 1, dummy: null };
+let selM = -1, showMask = false, selSpot = -1;
+const T = Object.assign({ bsize: 60, bsoft: 60, bflow: 60, erase: false, pen: false, hsize: 40, lsize: 140, lstr: 50, ltool: 'push', grid: false }, ls.get('fl:tool', {}));
+let S = clone(DEF), undo = [], redo = [], before = false, cropMode = false, cropDraft = null, aspect = 'frei', clip = null;
+function setCur(it) { cur = it; $('#tab-edit').disabled = !it; }
+
+async function loadFull(it) {
+  const f = await getFile(it), e = ext(it.name);
+  if (!it.exif) it.exif = parseExif(new Uint8Array(await f.slice(0, 262144).arrayBuffer()));
+  let bmp = null, baked = false;
+  if (!it.raw && native(e)) { try { bmp = await createImageBitmap(f); baked = true; } catch (er) {} }
+  if (!bmp) { bmp = await decodeBest(new Uint8Array(await f.arrayBuffer()), 0); it.fromPreview = !!bmp && (it.raw || !native(e)); }
+  if (!bmp) throw new Error('decode');
+  const c = orient(bmp, baked ? 1 : it.exif.ori, MAXT); bmp.close && bmp.close();
+  return c;
+}
+async function openPhoto(it) {
+  if (!gl) { toast('WebGL wird von diesem Browser nicht unterstützt.'); return; }
+  setCur(it); switchView('edit');
+  $('#busy').hidden = false; $('#busy').textContent = 'Foto wird geladen …';
+  let full;
+  try { full = await loadFull(it); }
+  catch (e) { $('#busy').textContent = 'Dieses Format kann der Browser nicht öffnen (z. B. HEIC ohne eingebettete Vorschau).'; return; }
+  if (cur !== it) return;
+  [P.prevT, P.blurT, P.fullT, ...P.mT].forEach(t => t && gl.deleteTexture(t)); P.fullT = null; P.mT = []; P.mc = [];
+  P.full = full; P.W = full.width; P.H = full.height;
+  const ps = Math.min(1, 2400 / Math.max(P.W, P.H));
+  const pc = document.createElement('canvas'); pc.width = Math.round(P.W * ps); pc.height = Math.round(P.H * ps);
+  const px = pc.getContext('2d'); px.imageSmoothingQuality = 'high'; px.drawImage(full, 0, 0, pc.width, pc.height);
+  P.pw = pc.width; P.ph = pc.height; P.prevT = tex(pc); P.pcd = px.getImageData(0, 0, pc.width, pc.height).data;
+  const ms = 1024 / Math.max(P.W, P.H); P.MW = Math.max(8, Math.round(P.W * ms)); P.MH = Math.max(8, Math.round(P.H * ms));
+  const bs = 96 / Math.max(P.W, P.H); const b1 = document.createElement('canvas'); b1.width = Math.max(4, Math.round(P.W * bs * 2)); b1.height = Math.max(4, Math.round(P.H * bs * 2));
+  b1.getContext('2d').drawImage(pc, 0, 0, b1.width, b1.height);
+  const b2 = document.createElement('canvas'); b2.width = Math.max(2, b1.width >> 1); b2.height = Math.max(2, b1.height >> 1);
+  const bx = b2.getContext('2d'); bx.filter = 'blur(1.5px)'; bx.drawImage(b1, 0, 0, b2.width, b2.height);
+  P.bw = b2.width; P.bh = b2.height; P.blurT = tex(b2);
+  const sm = document.createElement('canvas'); sm.width = 96; sm.height = Math.max(1, Math.round(96 * P.ph / P.pw)); sm.getContext('2d').drawImage(pc, 0, 0, sm.width, sm.height);
+  P.small = sm.getContext('2d').getImageData(0, 0, sm.width, sm.height).data;
+  const saved = ls.get('fl:s:' + it.key, null);
+  S = Object.assign(clone(DEF), saved || {}); undo = []; redo = []; cropMode = false; cropDraft = null; selM = S.masks.length ? 0 : -1; selSpot = -1; rebuildMasks(); initLiq(); rebuildLiq();
+  resetZoom(); $('#busy').hidden = true; if (tab === 'crop') { cropMode = true; cropDraft = clone(S.crop); preCrop = JSON.stringify(S); }
+  showInfo(it); buildPanel(); layout(); requestDraw(); updateStrip(); undoBtns();
+  setTimeout(makeLookThumbs, 60);
+}
+function showInfo(it) {
+  const x = it.exif || {}, p = [];
+  const fx = x.exp ? (x.exp >= 1 ? x.exp.toFixed(1).replace('.', ',') + ' s' : '1/' + Math.round(1 / x.exp) + ' s') : '';
+  if (x.make || x.model) p.push('<b>' + esc(((x.model || '').startsWith(x.make || '#') ? x.model : ((x.make || '') + ' ' + (x.model || ''))).trim()) + '</b>');
+  const ex = [fx, x.f ? 'f/' + x.f.toFixed(1).replace('.', ',') : '', x.iso ? 'ISO ' + x.iso : '', x.fl ? Math.round(x.fl) + ' mm' : ''].filter(Boolean).join(' · ');
+  if (ex) p.push(esc(ex));
+  const info = $('#info');
+  info.innerHTML = '<b>' + esc(it.name) + '</b>' + (p.length ? '<br>' + p.join('<br>') : '') + (it.fromPreview ? '<br><span style="color:var(--warn)">RAW: eingebettete Kameravorschau ' + P.W + '×' + P.H + '</span>' : '');
+  info.hidden = false; clearTimeout(info._t); info.style.opacity = 1; info._t = setTimeout(() => info.style.opacity = .0, 5000);
+}
+$('#view').addEventListener('pointerdown', () => { const i = $('#info'); i.style.opacity = 1; clearTimeout(i._t); i._t = setTimeout(() => i.style.opacity = 0, 4000); });
+
+// Leinwandgröße und Zeichnen
+let Z = { z: 1, x: 0, y: 0 };
+function resetZoom() { Z = { z: 1, x: 0, y: 0 }; applyZ(); }
+function applyZ() { lowRes(); requestDraw(); const w = $('#wrap'); w.style.transform = 'translate(' + Z.x + 'px,' + Z.y + 'px) scale(' + Z.z + ') translate(-50%,-50%)'; }
+let disp = { w: 1, h: 1 };
+function layout() {
+  if (!P.prevT || $('#edit').hidden) return;
+  const v = $('#view').getBoundingClientRect(), pad = 24;
+  const crop = cropMode ? { x: 0, y: 0, w: 1, h: 1 } : S.crop;
+  const [ow, oh] = outDims(S, P.pw, P.ph, crop);
+  const sc = Math.min((v.width - pad * 2) / ow, (v.height - pad * 2) / oh);
+  const cw = Math.max(1, Math.floor(ow * sc)), ch = Math.max(1, Math.floor(oh * sc));
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  disp = { w: cw, h: ch };
+  cv.style.width = cw + 'px'; cv.style.height = ch + 'px';
+  ov.width = Math.round(cw * dpr); ov.height = Math.round(ch * dpr); ov.style.width = cw + 'px'; ov.style.height = ch + 'px';
+  $('#wrap').style.width = cw + 'px'; $('#wrap').style.height = ch + 'px';
+}
+let rq = 0, histT = 0;
+function requestDraw() { if (rq) return; rq = requestAnimationFrame(() => { rq = 0; draw(); }); }
+let lowUntil = 0, hiT = 0;
+function lowRes() { lowUntil = performance.now() + 260; clearTimeout(hiT); if (Z.z > 1.3) hiT = setTimeout(requestDraw, 300); }
+function draw() {
+  if (!P.prevT || $('#edit').hidden) return;
+  const crop = cropMode ? { x: 0, y: 0, w: 1, h: 1 } : null;
+  const [ow, oh] = outDims(S, P.W, P.H, crop || S.crop);
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const hi = Z.z > 1.3 && !cropMode && P.full && performance.now() > lowUntil && !stroke && !lstroke;
+  if (hi && !P.fullT) P.fullT = tex(P.full);
+  const k = hi ? Math.min(4096 / Math.max(disp.w, disp.h), dpr * Z.z, ow / disp.w * 1.05) : Math.min(dpr, 4096 / Math.max(disp.w, disp.h));
+  const W = Math.max(1, Math.round(disp.w * k)), H = Math.max(1, Math.round(disp.h * k));
+  if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+  if (hi) drawTo(null, P.fullT, P.W, P.H, S, { vw: W, vh: H, outW: ow, outH: oh, crop, neutral: before, show: true });
+  else drawTo(null, P.prevT, P.pw, P.ph, S, { vw: W, vh: H, outW: ow, outH: oh, crop, neutral: before, show: true, sharpScale: P.pw / P.W < .7 ? .6 : 1 });
+  drawOverlay();
+  clearTimeout(histT); histT = setTimeout(hist, 140);
+}
+window.addEventListener('resize', () => { layout(); requestDraw(); });
+new ResizeObserver(() => { layout(); requestDraw(); }).observe($('#view'));
+
+// Histogramm
+function hist() {
+  if (!P.prevT) return;
+  const w = 200, h = Math.max(1, Math.round(200 * cv.height / cv.width)), F = fbo(w, h);
+  const [ow, oh] = outDims(S, P.W, P.H, S.crop);
+  drawTo(F, P.prevT, P.pw, P.ph, S, { vw: w, vh: h, outW: ow, outH: oh, neutral: before });
+  const px = readFbo(F, w, h); F.free(); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  const R = new Uint32Array(64), G = new Uint32Array(64), B = new Uint32Array(64);
+  for (let i = 0; i < px.length; i += 4) { R[px[i] >> 2]++; G[px[i + 1] >> 2]++; B[px[i + 2] >> 2]++; }
+  const c = $('#hist'), x = c.getContext('2d'), mx = Math.max(1, ...[...R.slice(1, 63), ...G.slice(1, 63), ...B.slice(1, 63)]);
+  x.clearRect(0, 0, c.width, c.height); x.globalCompositeOperation = 'lighter';
+  [[R, 'rgba(255,70,70,.75)'], [G, 'rgba(70,220,90,.75)'], [B, 'rgba(80,130,255,.8)']].forEach(([a, col]) => {
+    x.fillStyle = col; x.beginPath(); x.moveTo(0, c.height);
+    for (let i = 0; i < 64; i++) x.lineTo(i / 63 * c.width, c.height - Math.min(1, a[i] / mx) * (c.height - 6));
+    x.lineTo(c.width, c.height); x.fill();
+  });
+  x.globalCompositeOperation = 'source-over';
+}
+
+// ---------- Bedienfeld ----------
+const SL = {
+  licht: [['exp', 'Belichtung', -4, 4, .05], ['con', 'Kontrast'], ['hi', 'Lichter'], ['sh', 'Tiefen'], ['wh', 'Weiß'], ['bl', 'Schwarz']],
+  farbe: [['temp', 'Temperatur', -100, 100, 1, 'linear-gradient(90deg,#3a7bd5,#ccc,#e8a33d)'], ['tint', 'Tönung', -100, 100, 1, 'linear-gradient(90deg,#3cb371,#ccc,#c94fb4)'], ['vib', 'Dynamik'], ['sat', 'Sättigung']],
+  fx: [['clar', 'Klarheit'], ['dehaze', 'Dunst entfernen'], ['vig', 'Vignette'], ['grain', 'Körnung', 0, 100], ['fade', 'Matt', 0, 100]],
+  detail: [['sharp', 'Schärfen', 0, 100]],
+};
+const HSLN = ['Rot', 'Orange', 'Gelb', 'Grün', 'Aquamarin', 'Blau', 'Lila', 'Magenta'];
+const HSLC = ['#e0443a', '#ee8a2e', '#e6cf3a', '#4caf50', '#33c3c9', '#3a6fe0', '#8a4fe0', '#d84fb4'];
+const TABS = [['looks', 'Looks'], ['licht', 'Licht'], ['farbe', 'Farbe'], ['fx', 'Effekte'], ['detail', 'Details'], ['lokal', 'Lokal'], ['heal', 'Retusche'], ['liq', 'Verformen'], ['crop', 'Zuschnitt'], ['info', 'Info']];
+let tab = ls.get('fl:tab', 'licht'), hslMode = 'hs';
+const fmt = (k, v) => k === 'lstr' ? Math.round(v) + ' %' : k === 'lsize' ? Math.round(v) + ' px' : k === 'exp' ? (v > 0 ? '+' : '') + v.toFixed(2).replace('.', ',') + ' EV' : k === 'ang' ? v.toFixed(1).replace('.', ',') + '°' : ['bsize', 'hsize'].includes(k) ? Math.round(v) + ' px' : ['bsoft', 'bflow', 'f'].includes(k) ? Math.round(v) + ' %' : (v > 0 && !['grain', 'fade', 'sharp', 'spSA', 'spHA', 'spSH', 'spHH', 'nrl', 'nrc'].includes(k) ? '+' : '') + Math.round(v);
+function slRow(attr, fk, label, min, max, step, v, dv, trk) {
+  const id = 's-' + attr.replace(/[^a-z0-9]/gi, '');
+  return '<div class="sl' + (dv != null && v !== dv ? ' nz' : '') + '" ' + attr + '><div class="h"><label for="' + id + '" title="Doppeltippen: zurücksetzen">' + esc(label) + '</label><output>' + fmt(fk, v) + '</output></div><input type="range" id="' + id + '" min="' + min + '" max="' + max + '" step="' + step + '" value="' + v + '"' + (trk ? ' style="--trk:' + trk + '"' : '') + '></div>';
+}
+function slider(k, label, min = -100, max = 100, step = 1, trk, val, idx) {
+  const v = val != null ? val : S[k], dv = idx != null ? 0 : DEF[k];
+  return slRow('data-k="' + k + '"' + (idx != null ? ' data-x="' + idx + '"' : ''), k, label, min, max, step, v, dv, trk);
+}
+const MADJ = [['exp', 'Belichtung', -4, 4, .05], ['con', 'Kontrast'], ['hi', 'Lichter'], ['sh', 'Tiefen'], ['temp', 'Temperatur', -100, 100, 1, 'linear-gradient(90deg,#3a7bd5,#ccc,#e8a33d)'], ['tint', 'Tönung', -100, 100, 1, 'linear-gradient(90deg,#3cb371,#ccc,#c94fb4)'], ['sat', 'Sättigung'], ['clar', 'Klarheit'], ['sharp', 'Schärfe / Weichzeichnen']];
+const mSlider = (k, label, min = -100, max = 100, step = 1, trk) => slRow('data-mk="' + k + '"', k, label, min, max, step, S.masks[selM].adj[k], 0, trk);
+const tSlider = (k, label, min, max) => slRow('data-tk="' + k + '"', k, label, min, max, 1, T[k], null);
+const tog = (id, label, on) => '<div class="tog"><label for="' + id + '">' + label + '</label><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '></div>';
+function buildTabs() { $('#ptabs').innerHTML = TABS.map(([k, n]) => '<button data-t="' + k + '"' + (k === tab ? ' class="on"' : '') + '>' + n + '</button>').join(''); const on = $('#ptabs .on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
+$('#ptabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; setTab(b.dataset.t); };
+function setTab(t) {
+  const wasCrop = tab === 'crop'; tab = t; ls.set('fl:tab', t); hoverPt = null;
+  if (wasCrop && t !== 'crop') endCrop(true);
+  if (t === 'crop' && !cropMode) startCrop();
+  buildPanel(); requestDraw();
+}
+const xSvg = '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+function buildPanel() {
+  buildTabs();
+  const b = $('#pbody'); let h = '';
+  if (tab === 'looks') {
+    h = '<p class="note">Ein Look setzt Farbe und Stimmung. Belichtung, Zuschnitt, Masken und Retusche bleiben erhalten. Danach kannst du alles weiter anpassen.</p><div class="looks">' +
+      LOOKS.map((l, i) => '<button class="look' + ((S.look || 'Original') === l[0] ? ' on' : '') + '" data-l="' + i + '"><canvas width="180" height="120" data-lc="' + i + '"></canvas>' + esc(l[0]) + '</button>').join('') + '</div>';
+  } else if (tab === 'licht') {
+    h = '<div class="row"><button class="btn" id="b-auto"><svg class="i" viewBox="0 0 24 24"><path d="m4 20 10-10M15 4v3M13.5 5.5h3M19 9v2M18 10h2M8 4v2M7 5h2"/></svg>Automatisch</button><button class="btn" id="b-reset">Alles zurücksetzen</button></div>' +
+      SL.licht.map(a => slider(...a)).join('');
+  } else if (tab === 'farbe') {
+    h = SL.farbe.map(a => slider(...a)).join('') +
+      tog('bw', 'Schwarzweiß', S.bw) +
+      '<div class="sec">Farbbereiche</div><div class="seg2" id="hslm"><button data-m="hh"' + (hslMode === 'hh' ? ' class="on"' : '') + '>Farbton</button><button data-m="hs"' + (hslMode === 'hs' ? ' class="on"' : '') + '>Sättigung</button><button data-m="hl"' + (hslMode === 'hl' ? ' class="on"' : '') + '>Luminanz</button></div>' +
+      HSLN.map((n, i) => slider(hslMode, n, -100, 100, 1, 'linear-gradient(90deg,#3a3a3a,' + HSLC[i] + ')', S[hslMode][i], i)).join('') +
+      '<div class="sec">Farbe in Tiefen und Lichtern</div>' +
+      slider('spSH', 'Tiefen: Farbton', 0, 360, 1, 'linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta,red)') + slider('spSA', 'Tiefen: Stärke', 0, 100) +
+      slider('spHH', 'Lichter: Farbton', 0, 360, 1, 'linear-gradient(90deg,red,yellow,lime,cyan,blue,magenta,red)') + slider('spHA', 'Lichter: Stärke', 0, 100) + slider('bal', 'Balance');
+  } else if (tab === 'fx') {
+    h = SL.fx.map(a => slider(...a)).join('');
+  } else if (tab === 'detail') {
+    h = '<div class="sec">Rauschreduzierung</div>' + slider('nrl', 'Luminanz', 0, 100) + slider('nrc', 'Farbe', 0, 100) +
+      '<div class="sec">Schärfen</div>' + slider('sharp', 'Betrag', 0, 100) +
+      '<p class="note">Rauschen siehst du erst richtig in der Vergrößerung: doppelt aufs Foto tippen oder mit zwei Fingern zoomen. Ab 2-facher Vergrößerung zeigt das Fotolabor die volle Auflösung, genau wie im Export. Bei RAW-Dateien ist das Rauschen der Kameravorschau oft schon etwas geglättet.</p>' +
+      '<p class="note">Tipp: Farbrauschen (bunte Pünktchen) zuerst auf 25 bis 40 stellen, dann Luminanz nur so weit, dass Haut und Himmel ruhig werden. Zu viel Luminanz macht das Bild wachsartig. Schärfen wirkt bei aktiver Rauschreduzierung nur noch auf echten Kanten.</p>';
+  } else if (tab === 'lokal') {
+    const M = S.masks;
+    h = '<div class="row"><button class="btn" data-add="brush">+ Pinsel</button><button class="btn" data-add="lin">+ Verlauf</button><button class="btn" data-add="rad">+ Radial</button></div>';
+    if (!M.length) h += '<p class="note"><b>Pinsel:</b> Mit Stift oder Finger Stellen heller, dunkler, wärmer oder weicher malen. Der Stiftdruck wird berücksichtigt.<br><b>Verlauf:</b> Weicher Übergang, z.&nbsp;B. den Himmel von oben abdunkeln.<br><b>Radial:</b> Kreis oder Oval, z.&nbsp;B. ein Gesicht aufhellen oder den Rand abdunkeln.<br>Bis zu 4 Masken pro Foto.</p>';
+    h += '<div class="mlist">' + M.map((m, i) => '<div class="mrow' + (i === selM ? ' on' : '') + '"><button class="mname" data-sel="' + i + '">' + esc(m.name) + '</button><button class="ib" data-del="' + i + '" aria-label="' + esc(m.name) + ' löschen" title="Maske löschen">' + xSvg + '</button></div>').join('') + '</div>';
+    const m = M[selM];
+    if (m) {
+      if (m.type === 'brush') {
+        h += '<div class="seg2" id="bmode"><button data-bm="0"' + (!T.erase ? ' class="on"' : '') + '>Malen</button><button data-bm="1"' + (T.erase ? ' class="on"' : '') + '>Radieren</button></div>' +
+          tSlider('bsize', 'Pinselgröße', 4, 300) + tSlider('bsoft', 'Weiche Kante', 0, 100) + tSlider('bflow', 'Deckkraft', 5, 100) +
+          tog('pen', 'Nur mit Stift malen (Finger verschiebt und zoomt)', T.pen);
+      } else if (m.type === 'lin') {
+        h += '<p class="note">Ziehe auf dem Foto von dort, wo die Wirkung voll sein soll, bis dorthin, wo sie aufhören soll. Danach kannst du die Punkte verschieben: Anfang, Ende oder die Mitte für beides.</p>';
+      } else {
+        h += '<p class="note">Ziehe vom Mittelpunkt nach außen. Danach Mitte und Ränder an den Punkten verschieben.</p>' + slRow('data-mf="1"', 'f', 'Weiche Kante', 0, 100, 1, m.f, 50);
+      }
+      h += tog('minv', 'Umkehren (außerhalb wirken)', m.inv) + tog('mshow', 'Maske rot anzeigen', showMask) +
+        '<div class="sec">Anpassungen in „' + esc(m.name) + '“</div>' + MADJ.map(a => mSlider(...a)).join('');
+    }
+  } else if (tab === 'heal') {
+    const n = S.spots.length;
+    h = '<p class="note">Tippe auf einen Pickel, Fussel oder Sensorfleck. Das Fotolabor sucht automatisch eine passende Stelle daneben und blendet sie weich ein. Der gestrichelte Kreis zeigt, woher kopiert wird: Den kannst du mit dem Finger oder Stift verschieben, ebenso den Punkt selbst.</p>' +
+      tSlider('hsize', 'Größe', 8, 200) +
+      '<p class="note">Zum genauen Arbeiten hineinzoomen. Die Größe ist in Bildschirmpixeln, also bei Vergrößerung entsprechend feiner.</p>' +
+      '<div class="row"><button class="btn" id="h-del"' + (selSpot < 0 ? ' disabled' : '') + '>Ausgewählten Punkt löschen</button><button class="btn" id="h-clear"' + (!n ? ' disabled' : '') + '>Alle entfernen</button></div>' +
+      '<p class="note">' + n + ' von 40 Retuschepunkten verwendet.</p>';
+  } else if (tab === 'liq') {
+    const TL = [['push', 'Schieben'], ['pinch', 'Zusammen&shy;ziehen'], ['bloat', 'Aufblähen'], ['rec', 'Zurück&shy;holen']];
+    h = '<p class="note">Wie in Photoshop „Verflüssigen“: Mit <b>Schieben</b> drückst du Konturen sanft in Zugrichtung, z.&nbsp;B. einen Oberschenkel oder Bauch etwas nach innen. Am besten mit großem Pinsel und mehreren kurzen Zügen arbeiten. Mit dem Stift steuert der Druck die Stärke.</p>' +
+      '<div class="asp" id="ltool">' + TL.map(([k, n]) => '<button data-lt="' + k + '"' + (T.ltool === k ? ' class="on"' : '') + ' style="height:52px;line-height:1.15">' + n + '</button>').join('') + '</div>' +
+      tSlider('lsize', 'Pinselgröße', 20, 600) + tSlider('lstr', 'Stärke', 5, 100) + tog('pen', 'Nur mit Stift (Finger verschiebt und zoomt)', T.pen) +
+      '<div class="row"><button class="btn" id="l-clear"' + (S.liq.length ? '' : ' disabled') + '>Alle Verformungen entfernen</button></div>' +
+      '<p class="note">Tipp: Achte auf gerade Linien im Hintergrund (Türrahmen, Fliesen). Die verbiegen sich mit und verraten die Bearbeitung. Notfalls dort mit „Zurückholen“ drübergehen.</p>';
+  } else if (tab === 'crop') {
+    const A = [['frei', 'Frei'], ['orig', 'Original'], ['1', '1:1'], ['0.8', '4:5'], ['1.5', '3:2'], ['0.6667', '2:3'], ['1.7778', '16:9'], ['0.5625', '9:16']];
+    h = '<p class="note">Ziehe die Ecken oder Kanten des Rahmens. Mit einem Finger im Rahmen verschiebst du ihn.</p><div class="asp" id="asp">' + A.map(([k, n]) => '<button data-a="' + k + '"' + (aspect === k ? ' class="on"' : '') + '>' + n + '</button>').join('') + '</div>' +
+      slider('ang', 'Begradigen', -45, 45, .1) +
+      '<div class="sec">Perspektive</div>' + slider('pv', 'Vertikal (stürzende Linien)') + slider('ph', 'Horizontal') + tog('fgrid', 'Feines Raster anzeigen', T.grid) +
+      '<p class="note">Für Gebäude: „Vertikal“ so lange schieben, bis Hauskanten und Fensterrahmen parallel zu den Rasterlinien stehen. Ränder schneidet das Fotolabor automatisch weg.</p>' +
+      '<div class="row"><button class="btn" id="r-l">↺ Drehen</button><button class="btn" id="r-r">↻ Drehen</button><button class="btn" id="r-f">Spiegeln</button></div>' +
+      '<div class="row"><button class="btn" id="c-reset">Zuschnitt zurücksetzen</button><button class="btn pri" id="c-done">Fertig</button></div>';
+  } else if (tab === 'info') {
+    const x = cur?.exif || {}, fav = !!meta[cur?.key]?.fav, r = meta[cur?.key]?.r || 0;
+    const rows = [['Datei', cur?.name], ['Ordner', cur?.folder || '–'], ['Größe', cur ? (cur.size / 1048576).toFixed(1).replace('.', ',') + ' MB' : ''], ['Bildmaße', P.W + ' × ' + P.H + (cur?.fromPreview ? ' (RAW-Vorschau)' : '')],
+      ['Kamera', [x.make, x.model].filter(Boolean).join(' ') || '–'], ['Objektiv', x.lens || '–'], ['Aufnahme', x.date ? x.date.replace(/^(\d{4}):(\d\d):(\d\d) (\d\d:\d\d).*/, '$3.$2.$1 $4') : '–'],
+      ['Belichtung', [x.exp ? (x.exp >= 1 ? x.exp + ' s' : '1/' + Math.round(1 / x.exp) + ' s') : '', x.f ? 'f/' + x.f.toFixed(1) : '', x.iso ? 'ISO ' + x.iso : '', x.fl ? Math.round(x.fl) + ' mm' : ''].filter(Boolean).join(' · ') || '–']];
+    h = '<div class="sec">Bewertung</div><div class="stars" id="stars">' + [1, 2, 3, 4, 5].map(i => '<button data-r="' + i + '"' + (i <= r ? ' class="on"' : '') + ' aria-label="' + i + ' Sterne">' + starSvg + '</button>').join('') + '</div>' +
+      tog('fav', 'Favorit', fav) +
+      '<div class="sec">Foto</div><div class="kv">' + rows.map(([a, b]) => '<span>' + a + '</span><b style="font-weight:500">' + esc(b || '') + '</b>').join('') + '</div>' +
+      '<p class="note" style="margin-top:16px">Bearbeitungen werden auf diesem Tablet im Browser gespeichert und beim nächsten Öffnen desselben Fotos wieder geladen. Die Originaldatei bleibt unverändert.</p>';
+  }
+  b.innerHTML = h;
+  if (tab === 'looks') paintLookThumbs();
+}
+const pb = $('#pbody');
+function slDef(el) { const d = el.dataset; return d.tk ? null : d.mk ? 0 : d.mf ? 50 : d.x != null ? 0 : DEF[d.k]; }
+function setVal(el, v) {
+  const d = el.dataset;
+  if (d.tk) T[d.tk] = v;
+  else if (d.mk) S.masks[selM].adj[d.mk] = v;
+  else if (d.mf) S.masks[selM].f = v;
+  else if (d.x != null) S[d.k][+d.x] = v; else S[d.k] = v;
+  el.querySelector('output').textContent = fmt(d.k || d.mk || d.tk || 'f', v);
+  const dv = slDef(el); el.classList.toggle('nz', dv != null && v !== dv);
+}
+let preEdit = null;
+pb.addEventListener('pointerdown', e => { if (e.target.type === 'range') preEdit = JSON.stringify(S); });
+pb.addEventListener('input', e => {
+  const t = e.target;
+  if (t.type === 'range') { if (!preEdit) preEdit = JSON.stringify(S); setVal(t.closest('.sl'), +t.value); lowRes(); requestDraw(); }
+});
+pb.addEventListener('change', e => {
+  const t = e.target;
+  if (t.type === 'range') { if (t.closest('.sl').dataset.tk) ls.set('fl:tool', T); else commit(preEdit); preEdit = null; requestDraw(); }
+  else if (t.id === 'bw') { const p = JSON.stringify(S); S.bw = t.checked ? 1 : 0; commit(p); requestDraw(); }
+  else if (t.id === 'fav') { const m = meta[cur.key] || (meta[cur.key] = {}); m.fav = t.checked; saveMeta(); }
+  else if (t.id === 'fgrid') { T.grid = t.checked; ls.set('fl:tool', T); drawOverlay(); }
+  else if (t.id === 'pen') { T.pen = t.checked; ls.set('fl:tool', T); }
+  else if (t.id === 'minv') { const p = JSON.stringify(S); S.masks[selM].inv = t.checked ? 1 : 0; commit(p); requestDraw(); }
+  else if (t.id === 'mshow') { showMask = t.checked; requestDraw(); }
+});
+pb.addEventListener('dblclick', e => { const l = e.target.closest('.sl'); if (!l || !e.target.closest('label')) return; resetSlider(l); });
+let lastTap = { el: null, t: 0 };
+pb.addEventListener('pointerup', e => { const l = e.target.closest('.sl label'); if (!l) return; const now = Date.now(); if (lastTap.el === l && now - lastTap.t < 350) resetSlider(l.closest('.sl')); lastTap = { el: l, t: now }; });
+function resetSlider(el) { const d = slDef(el); if (d == null) return; const p = JSON.stringify(S); setVal(el, d); el.querySelector('input').value = d; commit(p); requestDraw(); }
+const MNAMES = { brush: 'Pinsel', lin: 'Verlauf', rad: 'Radial' };
+pb.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.l != null) { const p = JSON.stringify(S); S = applyLook(S, +t.dataset.l); commit(p); requestDraw(); pb.querySelectorAll('.look').forEach(n => n.classList.toggle('on', n === t)); return; }
+  if (t.id === 'b-auto') { const p = JSON.stringify(S); auto(); commit(p); buildPanel(); requestDraw(); toast('Automatische Tonwertkorrektur angewendet'); }
+  if (t.id === 'b-reset') { const p = JSON.stringify(S); S = clone(DEF); selM = -1; selSpot = -1; rebuildMasks(); rebuildLiq(); commit(p); buildPanel(); layout(); requestDraw(); }
+  if (t.dataset.m) { hslMode = t.dataset.m; buildPanel(); }
+  if (t.dataset.a) { aspect = t.dataset.a; pb.querySelectorAll('#asp button').forEach(b => b.classList.toggle('on', b === t)); fitAspect(); drawOverlay(); }
+  if (t.id === 'r-l' || t.id === 'r-r') { const p = JSON.stringify(S); S.rot = (S.rot + (t.id === 'r-r' ? 1 : 3)) % 4; cropDraft = { x: cropDraft.y, y: cropDraft.x, w: cropDraft.h, h: cropDraft.w }; if (t.id === 'r-r') cropDraft.x = 1 - cropDraft.x - cropDraft.w; else cropDraft.y = 1 - cropDraft.y - cropDraft.h; if (aspect !== 'frei') fitAspect(); commit(p); layout(); requestDraw(); }
+  if (t.id === 'r-f') { const p = JSON.stringify(S); S.flip = S.flip ? 0 : 1; cropDraft.x = 1 - cropDraft.x - cropDraft.w; commit(p); requestDraw(); }
+  if (t.id === 'c-reset') { const p = JSON.stringify(S); S.ang = 0; S.rot = 0; S.flip = 0; S.pv = 0; S.ph = 0; cropDraft = { x: 0, y: 0, w: 1, h: 1 }; aspect = 'frei'; commit(p); buildPanel(); layout(); requestDraw(); }
+  if (t.id === 'c-done') setTab('licht');
+  if (t.dataset.r) { const m = meta[cur.key] || (meta[cur.key] = {}); m.r = m.r === +t.dataset.r ? 0 : +t.dataset.r; saveMeta(); buildPanel(); }
+  if (t.dataset.add) {
+    if (S.masks.length >= 4) { toast('Maximal 4 Masken pro Foto'); return; }
+    const p = JSON.stringify(S), ty = t.dataset.add, n = S.masks.filter(m => m.type === ty).length + 1;
+    S.masks.push({ type: ty, name: MNAMES[ty] + ' ' + n, inv: 0, f: 50, g: null, st: [], adj: { exp: ty === 'lin' ? -.5 : .3, con: 0, hi: 0, sh: 0, temp: 0, tint: 0, sat: 0, clar: 0, sharp: 0 } });
+    selM = S.masks.length - 1; commit(p); rebuildMasks(); buildPanel(); requestDraw();
+    toast(ty === 'brush' ? 'Jetzt auf dem Foto malen' : ty === 'lin' ? 'Jetzt auf dem Foto einen Verlauf ziehen' : 'Jetzt vom Mittelpunkt nach außen ziehen');
+  }
+  if (t.dataset.sel != null) { selM = +t.dataset.sel; buildPanel(); requestDraw(); }
+  if (t.dataset.del != null) { const p = JSON.stringify(S); S.masks.splice(+t.dataset.del, 1); selM = Math.min(selM, S.masks.length - 1); commit(p); rebuildMasks(); buildPanel(); requestDraw(); }
+  if (t.dataset.bm != null) { T.erase = t.dataset.bm === '1'; ls.set('fl:tool', T); pb.querySelectorAll('#bmode button').forEach(b => b.classList.toggle('on', b === t)); }
+  if (t.id === 'h-del' && selSpot >= 0) { const p = JSON.stringify(S); S.spots.splice(selSpot, 1); selSpot = -1; commit(p); buildPanel(); requestDraw(); }
+  if (t.dataset.lt) { T.ltool = t.dataset.lt; ls.set('fl:tool', T); pb.querySelectorAll('#ltool button').forEach(b => b.classList.toggle('on', b === t)); }
+  if (t.id === 'l-clear') { const p = JSON.stringify(S); S.liq = []; rebuildLiq(); commit(p); buildPanel(); requestDraw(); }
+  if (t.id === 'h-clear') { const p = JSON.stringify(S); S.spots = []; selSpot = -1; commit(p); buildPanel(); requestDraw(); }
+});
+
+// Rückgängig / speichern
+let saveT = 0;
+function commit(prev) {
+  if (prev == null || prev === JSON.stringify(S)) return;
+  undo.push(prev); if (undo.length > 120) undo.shift(); redo = []; undoBtns(); persist();
+}
+function persist() {
+  clearTimeout(saveT); const it = cur; const st = clone(S);
+  saveT = setTimeout(() => { if (!it) return; const def = JSON.stringify(Object.assign({}, st, { look: '' })) === JSON.stringify(Object.assign({}, DEF, { look: '' })); if (def) ls.del('fl:s:' + it.key); else ls.set('fl:s:' + it.key, st); updateStrip(it); const tl = tileOf(it); if (tl) { const bd = tl.querySelector('.badges'); const has = !def; let e = bd.querySelector('.ed'); if (has && !e) bd.insertAdjacentHTML('beforeend', '<span class="bdg ed">bearbeitet</span>'); if (!has && e) e.remove(); } }, 250);
+}
+function undoBtns() { $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length; }
+function doUndo(r) { const from = r ? redo : undo, to = r ? undo : redo; if (!from.length) return; to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); if (cropMode) cropDraft = clone(S.crop); selM = Math.min(selM, S.masks.length - 1); if (selM < 0 && S.masks.length) selM = 0; selSpot = -1; rebuildMasks(); rebuildLiq(); undoBtns(); persist(); buildPanel(); layout(); requestDraw(); }
+$('#b-undo').onclick = () => doUndo(false); $('#b-redo').onclick = () => doUndo(true);
+let clipS = null;
+$('#b-copy').onclick = () => { clipS = clone(S); delete clipS.crop; delete clipS.rot; delete clipS.flip; delete clipS.ang; delete clipS.masks; delete clipS.spots; delete clipS.liq; delete clipS.pv; delete clipS.ph; $('#b-paste').disabled = false; toast('Einstellungen kopiert (ohne Zuschnitt, Masken und Retusche). Jetzt ein anderes Foto öffnen und einfügen.'); };
+$('#b-paste').onclick = () => { if (!clipS) return; const p = JSON.stringify(S); Object.assign(S, clone(clipS)); commit(p); buildPanel(); requestDraw(); toast('Einstellungen eingefügt'); };
+const bb = $('#b-before');
+const setBefore = v => { before = v; $('#bflag').hidden = !v; bb.classList.toggle('on', v); requestDraw(); };
+bb.addEventListener('pointerdown', e => { e.preventDefault(); setBefore(true); });
+['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bb.addEventListener(ev, () => before && setBefore(false)));
+
+// Automatik aus dem Histogramm des Originals
+function auto() {
+  const d = P.small; if (!d) return; const Y = [];
+  for (let i = 0; i < d.length; i += 4) { const l = v => Math.pow(v / 255, 2.2); Y.push(.2126 * l(d[i]) + .7152 * l(d[i + 1]) + .0722 * l(d[i + 2])); }
+  Y.sort((a, b) => a - b); const q = p => Y[Math.min(Y.length - 1, Math.floor(p * Y.length))];
+  let lg = 0; for (const y of Y) lg += Math.log(y + 1e-4); lg = Math.exp(lg / Y.length);
+  const ev = Math.max(-2, Math.min(2.5, Math.log2(.17 / Math.max(lg, 1e-4)) * .75));
+  S.exp = Math.round(ev * 20) / 20;
+  const hiG = Math.pow(Math.min(1, q(.995) * Math.pow(2, ev)), 1 / 2.2), loG = Math.pow(q(.005) * Math.pow(2, ev), 1 / 2.2);
+  S.wh = Math.round(Math.max(-40, Math.min(50, (1 - hiG) * 140)));
+  S.bl = Math.round(Math.max(-40, Math.min(30, -(loG - .02) * 220)));
+  S.hi = hiG > .97 ? -35 : -10; S.sh = ev > .8 ? 10 : 22; S.con = 8; S.vib = Math.max(S.vib, 12);
+}
+
+// ---------- Look-Vorschauen ----------
+let lookPix = {};
+function makeLookThumbs() {
+  if (!P.prevT) return; lookPix = {};
+  const it = cur, [ow, oh] = outDims(S, P.W, P.H, S.crop), w = 180, h = Math.max(1, Math.round(180 * oh / ow)), F = fbo(w, h);
+  LOOKS.forEach((l, i) => { const s = applyLook(S, i); drawTo(F, P.prevT, P.pw, P.ph, s, { vw: w, vh: h, outW: ow, outH: oh }); lookPix[i] = { px: readFbo(F, w, h), w, h }; });
+  F.free(); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (it === cur && tab === 'looks') paintLookThumbs();
+}
+function paintLookThumbs() {
+  pb.querySelectorAll('canvas[data-lc]').forEach(c => {
+    const L0 = lookPix[c.dataset.lc]; if (!L0) return; c.width = L0.w; c.height = L0.h;
+    const id = new ImageData(L0.w, L0.h); for (let y = 0; y < L0.h; y++) id.data.set(L0.px.subarray((L0.h - 1 - y) * L0.w * 4, (L0.h - y) * L0.w * 4), y * L0.w * 4);
+    c.getContext('2d').putImageData(id, 0, 0); c.style.aspectRatio = L0.w + '/' + L0.h;
+  });
+}
+
+// ---------- Zuschnitt ----------
+function startCrop() { cropMode = true; cropDraft = clone(S.crop); preCrop = JSON.stringify(S); resetZoom(); layout(); requestDraw(); }
+let preCrop = null;
+function endCrop(apply) { if (!cropMode) return; cropMode = false; if (apply) { S.crop = clone(cropDraft); commit(preCrop); } cropDraft = null; layout(); requestDraw(); }
+function frameAsp() { const [FW, FH] = frameDims(S, P.W, P.H); return FW / FH; }
+function targetAsp() { if (aspect === 'frei') return 0; if (aspect === 'orig') return frameAsp(); return +aspect; }
+function fitAspect() {
+  const A = targetAsp(); if (!A) return; const fa = frameAsp();
+  let w = 1, h = fa / A; if (h > 1) { h = 1; w = A / fa; }
+  const cx = cropDraft.x + cropDraft.w / 2, cy = cropDraft.y + cropDraft.h / 2;
+  cropDraft = { w, h, x: Math.min(1 - w, Math.max(0, cx - w / 2)), y: Math.min(1 - h, Math.max(0, cy - h / 2)) };
+}
+function drawCropOverlay() {
+  const x = ov.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, ov.width, ov.height);
+  if (!cropMode || !cropDraft) return;
+  const W = ov.width, H = ov.height, r = cropDraft, d = W / disp.w;
+  const X = r.x * W, Y = r.y * H, RW = r.w * W, RH = r.h * H;
+  x.fillStyle = 'rgba(0,0,0,.55)'; x.beginPath(); x.rect(0, 0, W, H); x.rect(X, Y, RW, RH); x.fill('evenodd');
+  if (T.grid) { x.strokeStyle = 'rgba(255,255,255,.28)'; x.lineWidth = d; x.beginPath(); const n = 12, st = Math.min(W, H) / n; for (let gx = st / 2 + (W % st) / 2; gx < W; gx += st) { x.moveTo(gx, 0); x.lineTo(gx, H); } for (let gy = st / 2 + (H % st) / 2; gy < H; gy += st) { x.moveTo(0, gy); x.lineTo(W, gy); } x.stroke(); }
+  x.strokeStyle = 'rgba(255,255,255,.45)'; x.lineWidth = 1 * d; x.beginPath();
+  for (let i = 1; i < 3; i++) { x.moveTo(X + RW * i / 3, Y); x.lineTo(X + RW * i / 3, Y + RH); x.moveTo(X, Y + RH * i / 3); x.lineTo(X + RW, Y + RH * i / 3); }
+  x.stroke(); x.strokeStyle = '#fff'; x.lineWidth = 1.5 * d; x.strokeRect(X, Y, RW, RH);
+  x.lineWidth = 4 * d; const L = 22 * d;
+  [[X, Y, 1, 1], [X + RW, Y, -1, 1], [X, Y + RH, 1, -1], [X + RW, Y + RH, -1, -1]].forEach(([a, b, sx, sy]) => { x.beginPath(); x.moveTo(a + sx * L, b); x.lineTo(a, b); x.lineTo(a, b + sy * L); x.stroke(); });
+}
+let drag = null;
+const view = $('#view');
+function relPt(e) { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height, px: e.clientX, py: e.clientY }; }
+function cropDown(e) {
+  const p = relPt(e), r = cropDraft, tx = 30 / disp.w, ty = 30 / disp.h;
+  const nl = Math.abs(p.x - r.x) < tx, nr = Math.abs(p.x - r.x - r.w) < tx, nt = Math.abs(p.y - r.y) < ty, nb = Math.abs(p.y - r.y - r.h) < ty;
+  const inX = p.x > r.x - tx && p.x < r.x + r.w + tx, inY = p.y > r.y - ty && p.y < r.y + r.h + ty;
+  let m = '';
+  if (inX && inY) { if (nt) m += 't'; if (nb) m += 'b'; if (nl) m += 'l'; if (nr) m += 'r'; if (!m && p.x > r.x && p.x < r.x + r.w && p.y > r.y && p.y < r.y + r.h) m = 'move'; }
+  if (!m) return false;
+  drag = { m, p, r0: clone(r) }; return true;
+}
+function cropMove(e) {
+  const p = relPt(e), d = drag, r = clone(d.r0), dx = p.x - d.p.x, dy = p.y - d.p.y, mn = .05, A = targetAsp(), fa = frameAsp();
+  if (d.m === 'move') { r.x = Math.min(1 - r.w, Math.max(0, r.x + dx)); r.y = Math.min(1 - r.h, Math.max(0, r.y + dy)); }
+  else {
+    let x0 = r.x, y0 = r.y, x1 = r.x + r.w, y1 = r.y + r.h;
+    if (d.m.includes('l')) x0 = Math.min(x1 - mn, Math.max(0, x0 + dx));
+    if (d.m.includes('r')) x1 = Math.max(x0 + mn, Math.min(1, x1 + dx));
+    if (d.m.includes('t')) y0 = Math.min(y1 - mn, Math.max(0, y0 + dy));
+    if (d.m.includes('b')) y1 = Math.max(y0 + mn, Math.min(1, y1 + dy));
+    if (A) {
+      let w = x1 - x0, h = y1 - y0; const horiz = d.m.includes('l') || d.m.includes('r');
+      if (horiz) h = w * fa / A; else w = h * A / fa;
+      const ax = d.m.includes('l') ? x1 : x0, ay = d.m.includes('t') ? y1 : y0;
+      const maxW = d.m.includes('l') ? ax : 1 - ax, maxH = d.m.includes('t') ? ay : 1 - ay;
+      const s = Math.min(1, maxW / w, maxH / h); w *= s; h *= s;
+      if (!d.m.includes('t') && !d.m.includes('b')) { const cy = (d.r0.y + d.r0.h / 2); y0 = Math.min(1 - h, Math.max(0, cy - h / 2)); y1 = y0 + h; }
+      else { y0 = d.m.includes('t') ? ay - h : ay; y1 = y0 + h; }
+      if (!d.m.includes('l') && !d.m.includes('r')) { const cx = (d.r0.x + d.r0.w / 2); x0 = Math.min(1 - w, Math.max(0, cx - w / 2)); x1 = x0 + w; }
+      else { x0 = d.m.includes('l') ? ax - w : ax; x1 = x0 + w; }
+    }
+    r.x = x0; r.y = y0; r.w = x1 - x0; r.h = y1 - y0;
+  }
+  cropDraft = r; drawOverlay();
+}
+// ---------- Masken-Raster (Pinsel) ----------
+const stamps = {};
+function stampFor(f) {
+  const k = Math.round(f * 10); if (stamps[k]) return stamps[k];
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const g = x.createRadialGradient(64, 64, 0, 64, 64, 64), hard = Math.max(0, 1 - k / 10) * .95;
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(hard, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
+  x.fillStyle = g; x.fillRect(0, 0, 128, 128); return stamps[k] = c;
+}
+function paintSeg(mi, st, k) {
+  const c = P.mc[mi].x, W = P.MW, H = P.MH, p = st.p, stp = stampFor(st.f);
+  c.globalCompositeOperation = st.e ? 'destination-out' : 'source-over';
+  const dab = (x, y, pr) => { const r = Math.max(.6, st.s * H * (st.e ? 1 : .45 + .55 * pr)); c.globalAlpha = Math.min(1, st.o * (.3 + .7 * pr) * .45); c.drawImage(stp, x - r, y - r, 2 * r, 2 * r); };
+  const x1 = p[k * 3] * W, y1 = p[k * 3 + 1] * H, pr1 = p[k * 3 + 2];
+  if (k === 0) { dab(x1, y1, pr1); return; }
+  const x0 = p[k * 3 - 3] * W, y0 = p[k * 3 - 2] * H, pr0 = p[k * 3 - 1];
+  const d = Math.hypot(x1 - x0, y1 - y0), sp = Math.max(.7, st.s * H * .22), n = Math.ceil(d / sp);
+  for (let i = 1; i <= n; i++) { const t = i / n; dab(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, pr0 + (pr1 - pr0) * t); }
+}
+function uploadMask(i) {
+  const c = P.mc[i]; if (!c || !gl) return;
+  if (!P.mT[i]) P.mT[i] = tex(c.cv); else { gl.bindTexture(gl.TEXTURE_2D, P.mT[i]); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, gl.RGBA, gl.UNSIGNED_BYTE, c.cv); }
+}
+function rebuildMasks() {
+  if (!P.prevT) return;
+  for (let i = 0; i < 4; i++) {
+    const m = S.masks[i];
+    if (!m || m.type !== 'brush') continue;
+    if (!P.mc[i] || P.mc[i].cv.width !== P.MW || P.mc[i].cv.height !== P.MH) { const cv2 = document.createElement('canvas'); cv2.width = P.MW; cv2.height = P.MH; P.mc[i] = { cv: cv2, x: cv2.getContext('2d') }; if (P.mT[i]) { gl.deleteTexture(P.mT[i]); P.mT[i] = null; } }
+    const x = P.mc[i].x; x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; x.clearRect(0, 0, P.MW, P.MH);
+    for (const st of m.st) for (let k = 0; k < st.p.length / 3; k++) paintSeg(i, st, k);
+    uploadMask(i);
+  }
+}
+// ---------- Koordinaten: Bildschirm <-> Foto ----------
+const curGeo = () => geo(S, P.W, P.H, cropMode ? { x: 0, y: 0, w: 1, h: 1 } : S.crop);
+function mapG(G, px, py) { const z = G[2] * px + G[5] * py + G[8]; return [(G[0] * px + G[3] * py + G[6]) / z, (G[1] * px + G[4] * py + G[7]) / z]; }
+function scr2src(e) { const r = cv.getBoundingClientRect(); return mapG(curGeo(), (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); }
+function inv3(G) { const [a, d, g, b, e, h, c, f, i] = G, A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g, det = a * A + b * B + c * C;
+  return new Float32Array([A / det, B / det, C / det, -(b * i - c * h) / det, (a * i - c * g) / det, -(a * h - b * g) / det, (b * f - c * e) / det, -(a * f - c * d) / det, (a * e - b * d) / det]); }
+function src2ov(x, y) { const [u, v] = mapG(inv3(curGeo()), x, y); return [u * ov.width, v * ov.height]; }
+function ov2client(ox, oy) { const r = cv.getBoundingClientRect(); return [r.left + ox / ov.width * r.width, r.top + oy / ov.height * r.height]; }
+function pxToH(px, e) { const r = cv.getBoundingClientRect(), G = curGeo(), cx = e ? (e.clientX - r.left) / r.width : .5, cy = e ? (e.clientY - r.top) / r.height : .5, dx = 1 / r.width; const a = mapG(G, cx, cy), b = mapG(G, cx + dx, cy); return px * Math.hypot((b[0] - a[0]) * P.W / P.H, b[1] - a[1]); }
+
+// ---------- Zeichnen-Werkzeuge ----------
+let stroke = null, gdrag = null, hdrag = null, hoverPt = null, dragPrev = null;
+function mode() { if (cropMode) return 'crop'; if (tab === 'lokal' && S.masks[selM]) return S.masks[selM].type; if (tab === 'heal') return 'heal'; if (tab === 'liq') return 'liq'; return 'view'; }
+function startStroke(e) {
+  const m = S.masks[selM]; dragPrev = JSON.stringify(S);
+  const st = { e: T.erase ? 1 : 0, s: +pxToH(T.bsize / 2, e).toFixed(5), f: T.bsoft / 100, o: T.bflow / 100, p: [] };
+  m.st.push(st); stroke = { pid: e.pointerId, st, mi: selM }; addPt(e); uploadMask(selM); requestDraw();
+}
+function addPt(e) {
+  const [x, y] = scr2src(e), pr = e.pointerType === 'pen' ? Math.max(.08, e.pressure || .5) : 1, st = stroke.st, n = st.p.length;
+  if (n && Math.hypot((x - st.p[n - 3]) * P.W / P.H, y - st.p[n - 2]) < st.s * .15) return;
+  st.p.push(+x.toFixed(5), +y.toFixed(5), +pr.toFixed(2)); paintSeg(stroke.mi, st, n / 3);
+}
+function endStroke() { stroke = null; commit(dragPrev); requestDraw(); }
+function handles(m) {
+  if (!m.g) return []; const g = m.g;
+  return m.type === 'lin' ? [['a', g[0], g[1]], ['b', g[2], g[3]], ['c', (g[0] + g[2]) / 2, (g[1] + g[3]) / 2]] : [['c', g[0], g[1]], ['x', g[0] + g[2], g[1]], ['y', g[0], g[1] - g[3]]];
+}
+function gradDown(e) {
+  const m = S.masks[selM], [x, y] = scr2src(e); dragPrev = JSON.stringify(S);
+  for (const [id, hx, hy] of handles(m)) { const [cx, cy] = ov2client(...src2ov(hx, hy)); if (Math.hypot(cx - e.clientX, cy - e.clientY) < 30) { gdrag = { id, x, y, g0: m.g.slice(), old: m.g.slice() }; return true; } }
+  gdrag = { id: 'new', x, y, old: m.g ? m.g.slice() : null, sx: e.clientX, sy: e.clientY };
+  m.g = m.type === 'lin' ? [x, y, x, y] : [x, y, 1e-4, 1e-4]; gdrag.g0 = m.g.slice(); return true;
+}
+function gradMove(e) {
+  const m = S.masks[selM], [x, y] = scr2src(e), d = gdrag, g = d.g0.slice(), dx = x - d.x, dy = y - d.y, asp = P.W / P.H;
+  if (m.type === 'lin') { if (d.id === 'new' || d.id === 'b') { g[2] = d.id === 'new' ? x : g[2] + dx; g[3] = d.id === 'new' ? y : g[3] + dy; } else if (d.id === 'a') { g[0] += dx; g[1] += dy; } else { g[0] += dx; g[1] += dy; g[2] += dx; g[3] += dy; } }
+  else { if (d.id === 'new') { const r = Math.hypot((x - g[0]) * asp, y - g[1]); g[2] = r / asp; g[3] = r; } else if (d.id === 'c') { g[0] += dx; g[1] += dy; } else if (d.id === 'x') g[2] = Math.max(.005, Math.abs(x - g[0])); else g[3] = Math.max(.005, Math.abs(y - g[1])); }
+  m.g = g; lowRes(); requestDraw();
+}
+function gradUp(e) { const m = S.masks[selM]; if (gdrag.id === 'new' && Math.hypot(e.clientX - gdrag.sx, e.clientY - gdrag.sy) < 12) m.g = gdrag.old; gdrag = null; commit(dragPrev); requestDraw(); }
+function healDown(e) {
+  const [x, y] = scr2src(e), asp = P.W / P.H, sp = S.spots; dragPrev = JSON.stringify(S);
+  for (let i = sp.length - 1; i >= 0; i--) {
+    const s = sp[i];
+    if (Math.hypot((x - s.x - s.dx) * asp, y - s.y - s.dy) < s.r) { selSpot = i; hdrag = { i, w: 'src', x, y, o: { ...s } }; buildPanel(); drawOverlay(); return true; }
+    if (Math.hypot((x - s.x) * asp, y - s.y) < s.r) { selSpot = i; hdrag = { i, w: 'spot', x, y, o: { ...s } }; buildPanel(); drawOverlay(); return true; }
+  }
+  if (sp.length >= 40) { toast('Maximal 40 Retuschepunkte pro Foto'); return true; }
+  const s = { x: +x.toFixed(5), y: +y.toFixed(5), r: +pxToH(T.hsize / 2, e).toFixed(5), dx: 0, dy: 0 }; autoSrc(s); sp.push(s); selSpot = sp.length - 1;
+  hdrag = { i: selSpot, w: 'none' }; buildPanel(); requestDraw(); return true;
+}
+function healMove(e) { const d = hdrag; if (d.w === 'none') return; const [x, y] = scr2src(e), s = S.spots[d.i]; if (d.w === 'src') { s.dx = d.o.dx + x - d.x; s.dy = d.o.dy + y - d.y; } else { s.x = d.o.x + x - d.x; s.y = d.o.y + y - d.y; } lowRes(); requestDraw(); }
+function autoSrc(s) {
+  const d = P.pcd, W = P.pw, H = P.ph, asp = P.W / P.H;
+  const smp = (x, y) => { const i = (Math.min(H - 1, Math.max(0, Math.round(y * H))) * W + Math.min(W - 1, Math.max(0, Math.round(x * W)))) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const mean = a => a.reduce((m, v) => [m[0] + v[0] / a.length, m[1] + v[1] / a.length, m[2] + v[2] / a.length], [0, 0, 0]);
+  const ring = []; for (let k = 0; k < 16; k++) { const a = k / 16 * 6.2832; ring.push(smp(s.x + Math.cos(a) * s.r * 1.35 / asp, s.y + Math.sin(a) * s.r * 1.35)); }
+  const rm = mean(ring); let best = null;
+  for (let k = 0; k < 12; k++) for (const f of [2.2, 3]) {
+    const a = k / 12 * 6.2832, cx = s.x + Math.cos(a) * s.r * f / asp, cy = s.y + Math.sin(a) * s.r * f;
+    if (cx - s.r / asp < 0 || cx + s.r / asp > 1 || cy - s.r < 0 || cy + s.r > 1) continue;
+    const pts = [smp(cx, cy)]; for (let j = 0; j < 12; j++) { const b = j / 12 * 6.2832; for (const q of [.4, .85]) pts.push(smp(cx + Math.cos(b) * s.r * q / asp, cy + Math.sin(b) * s.r * q)); }
+    const m = mean(pts); let v = 0; for (const p of pts) v += (p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2 + (p[2] - m[2]) ** 2; v = Math.sqrt(v / pts.length);
+    const sc = Math.hypot(m[0] - rm[0], m[1] - rm[1], m[2] - rm[2]) + v * 1.2 + f * 2;
+    if (!best || sc < best.sc) best = { sc, dx: cx - s.x, dy: cy - s.y };
+  }
+  if (best) { s.dx = +best.dx.toFixed(5); s.dy = +best.dy.toFixed(5); } else { s.dx = -s.r * 2.2 / asp; s.dy = 0; }
+}
+function drawOverlay() {
+  if (cropMode) { drawCropOverlay(); return; }
+  const x = ov.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, ov.width, ov.height);
+  if (!P.prevT) return;
+  const lw = ov.width / disp.w / Z.z, asp = P.W / P.H, md = mode();
+  const circ = (cx, cy, r, dash, col, w) => { x.beginPath(); for (let k = 0; k <= 40; k++) { const a = k / 40 * 6.2832, [px, py] = src2ov(cx + Math.cos(a) * r / asp, cy + Math.sin(a) * r); k ? x.lineTo(px, py) : x.moveTo(px, py); } x.setLineDash(dash ? [5 * lw, 4 * lw] : []); x.lineWidth = (w || 1.5) * lw; x.strokeStyle = 'rgba(0,0,0,.6)'; x.lineWidth = ((w || 1.5) + 2) * lw; x.stroke(); x.strokeStyle = col || '#fff'; x.lineWidth = (w || 1.5) * lw; x.stroke(); x.setLineDash([]); };
+  const dot = (px, py, on) => { x.beginPath(); x.arc(px, py, 8 * lw, 0, 6.2832); x.fillStyle = on ? '#4d90fe' : '#fff'; x.fill(); x.lineWidth = 2 * lw; x.strokeStyle = 'rgba(0,0,0,.7)'; x.stroke(); };
+  if ((md === 'lin' || md === 'rad') && S.masks[selM].g) {
+    const m = S.masks[selM], g = m.g;
+    if (md === 'lin') {
+      const [ax, ay] = src2ov(g[0], g[1]), [bx, by] = src2ov(g[2], g[3]), dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy) || 1, nx = -dy / L * 4000, ny = dx / L * 4000;
+      x.lineWidth = 1.5 * lw; x.strokeStyle = '#fff';
+      x.beginPath(); x.moveTo(ax - nx, ay - ny); x.lineTo(ax + nx, ay + ny); x.stroke();
+      x.setLineDash([6 * lw, 5 * lw]); x.beginPath(); x.moveTo(bx - nx, by - ny); x.lineTo(bx + nx, by + ny); x.stroke(); x.setLineDash([]);
+      x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.stroke();
+    } else {
+      x.beginPath(); for (let k = 0; k <= 48; k++) { const a = k / 48 * 6.2832, [px, py] = src2ov(g[0] + Math.cos(a) * g[2], g[1] + Math.sin(a) * g[3]); k ? x.lineTo(px, py) : x.moveTo(px, py); }
+      x.lineWidth = 1.5 * lw; x.strokeStyle = '#fff'; x.stroke();
+    }
+    for (const [id, hx, hy] of handles(m)) { const [px, py] = src2ov(hx, hy); dot(px, py, id === 'c'); }
+  }
+  if (md === 'heal') S.spots.forEach((s, i) => { const on = i === selSpot; circ(s.x, s.y, s.r, false, on ? '#4d90fe' : '#fff', on ? 2.2 : 1.4); if (on) { circ(s.x + s.dx, s.y + s.dy, s.r, true, '#fff', 1.6); const [ax, ay] = src2ov(s.x, s.y), [bx, by] = src2ov(s.x + s.dx, s.y + s.dy); x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.setLineDash([3 * lw, 3 * lw]); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = lw; x.stroke(); x.setLineDash([]); } });
+  if (hoverPt && (md === 'brush' || md === 'heal' || md === 'liq')) {
+    const r = cv.getBoundingClientRect(), px = (hoverPt.x - r.left) / r.width * ov.width, py = (hoverPt.y - r.top) / r.height * ov.height, rad = (md === 'brush' ? T.bsize : md === 'liq' ? T.lsize : T.hsize) / 2 / r.width * ov.width;
+    x.beginPath(); x.arc(px, py, rad, 0, 6.2832); x.lineWidth = 3 * lw; x.strokeStyle = 'rgba(0,0,0,.55)'; x.stroke(); x.lineWidth = 1.4 * lw; x.strokeStyle = md === 'brush' && T.erase ? '#ff8a80' : '#fff'; x.stroke();
+    if (md === 'brush' && T.bsoft > 5) { x.beginPath(); x.arc(px, py, rad * Math.max(.05, 1 - T.bsoft / 100 * .95), 0, 6.2832); x.setLineDash([3 * lw, 3 * lw]); x.lineWidth = lw; x.stroke(); x.setLineDash([]); }
+  }
+}
+
+// ---------- Verformen (Verschiebungsfeld) ----------
+function initLiq() {
+  const sc = 512 / Math.max(P.W, P.H), W = Math.max(8, Math.round(P.W * sc)), H = Math.max(8, Math.round(P.H * sc)), n = W * H;
+  if (P.lq && P.lq.tex) gl.deleteTexture(P.lq.tex);
+  P.lq = { W, H, dx: new Float32Array(n), dy: new Float32Array(n), tx: new Float32Array(n), ty: new Float32Array(n), u8: new Uint8Array(n * 4), tex: null };
+}
+function lqSample(a, W, H, u, v) { // bilinear, u/v in uv
+  const x = Math.min(W - 1.001, Math.max(0, u * W - .5)), y = Math.min(H - 1.001, Math.max(0, v * H - .5)), i = x | 0, j = y | 0, fx = x - i, fy = y - j, k = j * W + i;
+  return (a[k] * (1 - fx) + a[k + 1] * fx) * (1 - fy) + (a[k + W] * (1 - fx) + a[k + W + 1] * fx) * fy;
+}
+function liqDab(st, k) {
+  const L = P.lq, W = L.W, H = L.H, asp = P.W / P.H, p = st.p;
+  const cx = p[k * 3], cy = p[k * 3 + 1], pr = p[k * 3 + 2], R = st.s, amt = st.a * pr;
+  let ddx = 0, ddy = 0;
+  if (st.t === 'push') { if (!k) return; ddx = (cx - p[k * 3 - 3]) * amt * 1.1; ddy = (cy - p[k * 3 - 2]) * amt * 1.1; }
+  const x0 = Math.max(0, Math.floor((cx - R / asp) * W - 1)), x1 = Math.min(W - 1, Math.ceil((cx + R / asp) * W + 1)), y0 = Math.max(0, Math.floor((cy - R) * H - 1)), y1 = Math.min(H - 1, Math.ceil((cy + R) * H + 1));
+  if (st.t !== 'rec') { L.tx.set(L.dx); L.ty.set(L.dy); }
+  for (let j = y0; j <= y1; j++) for (let i = x0; i <= x1; i++) {
+    const u = (i + .5) / W, v = (j + .5) / H, ex = (u - cx) * asp, ey = v - cy, r2 = (ex * ex + ey * ey) / (R * R);
+    if (r2 >= 1) continue; const w = (1 - r2) * (1 - r2), q = j * W + i;
+    if (st.t === 'rec') { const f = 1 - .22 * amt * w; L.dx[q] *= f; L.dy[q] *= f; continue; }
+    let su, sv;
+    if (st.t === 'push') { su = u - ddx * w; sv = v - ddy * w; }
+    else { const kk = (st.t === 'pinch' ? 1 : -1) * .045 * amt * w; su = u + (u - cx) * kk; sv = v + (v - cy) * kk; }
+    L.dx[q] = Math.max(-.24, Math.min(.24, su - u + lqSample(L.tx, W, H, su, sv)));
+    L.dy[q] = Math.max(-.24, Math.min(.24, sv - v + lqSample(L.ty, W, H, su, sv)));
+  }
+}
+function uploadLiq() {
+  const L = P.lq; if (!L || !gl) return; const n = L.W * L.H, u = L.u8;
+  for (let q = 0; q < n; q++) { const a = Math.round((L.dx[q] + .25) * 131070), b = Math.round((L.dy[q] + .25) * 131070); u[q * 4] = a >> 8; u[q * 4 + 1] = a & 255; u[q * 4 + 2] = b >> 8; u[q * 4 + 3] = b & 255; }
+  if (!L.tex) { L.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, L.tex); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, L.W, L.H, 0, gl.RGBA, gl.UNSIGNED_BYTE, u);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+  else { gl.bindTexture(gl.TEXTURE_2D, L.tex); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, L.W, L.H, gl.RGBA, gl.UNSIGNED_BYTE, u); }
+}
+function rebuildLiq() {
+  if (!P.lq) return; P.lq.dx.fill(0); P.lq.dy.fill(0);
+  for (const st of S.liq) for (let k = 0; k < st.p.length / 3; k++) liqDab(st, k);
+  uploadLiq();
+}
+let lstroke = null;
+function startLiq(e) {
+  dragPrev = JSON.stringify(S);
+  const st = { t: T.ltool, s: +pxToH(T.lsize / 2, e).toFixed(5), a: T.lstr / 100, p: [] };
+  S.liq.push(st); lstroke = { pid: e.pointerId, st }; addLiqPt(e); uploadLiq(); requestDraw();
+}
+function addLiqPt(e) {
+  const [x, y] = scr2src(e), pr = e.pointerType === 'pen' ? Math.max(.1, e.pressure || .5) : 1, st = lstroke.st, n = st.p.length;
+  if (n && Math.hypot((x - st.p[n - 3]) * P.W / P.H, y - st.p[n - 2]) < st.s * (st.t === 'push' ? .06 : .12)) return;
+  st.p.push(+x.toFixed(5), +y.toFixed(5), +pr.toFixed(2)); liqDab(st, n / 3);
+}
+function endLiq() { const st = lstroke.st; lstroke = null; if (st.p.length < 6 && st.t === 'push') S.liq.pop(); commit(dragPrev); requestDraw(); }
+
+// Zoomen, Verschieben, Malen (Finger, Stift, Maus)
+const ptrs = new Map(); let pinch = null, lastTapV = 0, pan = null;
+view.addEventListener('pointerdown', e => {
+  if (e.target.closest('.navb') || !P.prevT) return;
+  if (e.pointerType === 'pen' && !T.penSeen) { T.penSeen = true; T.pen = true; ls.set('fl:tool', T); toast('Stift erkannt: Mit dem Stift malst du, mit dem Finger verschiebst und zoomst du. Änderbar unter Lokal.', 5000); if (tab === 'lokal') buildPanel(); }
+  view.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 2) {
+    if (stroke) { const st = stroke.st, m = S.masks[stroke.mi]; stroke = null; const i = m.st.indexOf(st); if (i >= 0 && st.p.length < 12) { m.st.splice(i, 1); rebuildMasks(); } else commit(dragPrev); }
+    if (lstroke) { lstroke = null; S.liq = JSON.parse(dragPrev).liq; rebuildLiq(); }
+    gdrag = hdrag = drag = null; pan = null;
+    const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: Z.z, x: Z.x, y: Z.y, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; return;
+  }
+  if (ptrs.size > 2) return;
+  const md = mode(), fingerPans = T.pen && e.pointerType === 'touch';
+  if (md === 'crop') { cropDown(e); return; }
+  if (md === 'brush' && !fingerPans) { startStroke(e); return; }
+  if ((md === 'lin' || md === 'rad') && gradDown(e)) return;
+  if (md === 'heal' && !fingerPans && healDown(e)) return;
+  if (md === 'liq' && !fingerPans) { startLiq(e); return; }
+  const now = Date.now(); if (now - lastTapV < 300) { zoomAt(e.clientX, e.clientY, Z.z > 1.05 ? 1 : 3); lastTapV = 0; } else lastTapV = now;
+  pan = { x: e.clientX, y: e.clientY, ox: Z.x, oy: Z.y };
+});
+view.addEventListener('pointermove', e => {
+  const md = mode();
+  if ((md === 'brush' || md === 'heal' || md === 'liq') && e.pointerType !== 'touch') { hoverPt = { x: e.clientX, y: e.clientY }; if (!stroke) drawOverlay(); }
+  if (!ptrs.has(e.pointerId)) return; ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); const z = Math.max(1, Math.min(8, pinch.z * d / pinch.d)); const v = view.getBoundingClientRect(); const cx = pinch.cx - v.left - v.width / 2, cy = pinch.cy - v.top - v.height / 2; Z.z = z; Z.x = cx - (cx - pinch.x) * z / pinch.z; Z.y = cy - (cy - pinch.y) * z / pinch.z; clampZ(); applyZ(); return; }
+  if (stroke && e.pointerId === stroke.pid) { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) addPt(ev); uploadMask(stroke.mi); requestDraw(); return; }
+  if (lstroke && e.pointerId === lstroke.pid) { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) addLiqPt(ev); uploadLiq(); requestDraw(); return; }
+  if (drag) { cropMove(e); return; }
+  if (gdrag) { gradMove(e); return; }
+  if (hdrag) { healMove(e); return; }
+  if (pan && Z.z > 1) { Z.x = pan.ox + e.clientX - pan.x; Z.y = pan.oy + e.clientY - pan.y; clampZ(); applyZ(); }
+});
+const endPtr = e => {
+  ptrs.delete(e.pointerId);
+  if (stroke && e.pointerId === stroke.pid) endStroke();
+  if (lstroke && e.pointerId === lstroke.pid) endLiq();
+  if (gdrag && !ptrs.size) gradUp(e);
+  if (hdrag && !ptrs.size) { hdrag = null; commit(dragPrev); requestDraw(); }
+  if (ptrs.size < 2) pinch = null; if (!ptrs.size) { pan = null; drag = null; }
+};
+view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
+view.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { hoverPt = null; drawOverlay(); } });
+view.addEventListener('wheel', e => { if (cropMode) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.max(1, Math.min(8, Z.z * Math.exp(-e.deltaY * .0015)))); }, { passive: false });
+function zoomAt(px, py, z) { const v = view.getBoundingClientRect(); const cx = px - v.left - v.width / 2, cy = py - v.top - v.height / 2; Z.x = cx - (cx - Z.x) * z / Z.z; Z.y = cy - (cy - Z.y) * z / Z.z; Z.z = z; if (z === 1) Z.x = Z.y = 0; clampZ(); applyZ(); }
+function clampZ() { const mx = disp.w * (Z.z - 1) / 2 + 40, my = disp.h * (Z.z - 1) / 2 + 40; Z.x = Math.max(-mx, Math.min(mx, Z.x)); Z.y = Math.max(-my, Math.min(my, Z.y)); }
+
+// ---------- Filmstreifen ----------
+function updateStrip(only) {
+  const s = $('#strip');
+  if (only) { const i = L.list.indexOf(only); const b = s.children[i]; if (b && s.children.length === L.list.length && only.thumb && !b.querySelector('img')) b.innerHTML = '<img src="' + only.thumb + '" alt="">'; return; }
+  s.innerHTML = L.list.map((it, i) => '<button data-i="' + i + '"' + (it === cur ? ' class="on"' : '') + ' aria-label="' + esc(it.name) + '">' + (it.thumb ? '<img src="' + it.thumb + '" alt="">' : '') + '</button>').join('');
+  const on = s.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
+  sObs.disconnect(); s.querySelectorAll('button').forEach(b => { if (!L.list[+b.dataset.i].thumb) sObs.observe(b); });
+}
+const sObs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const it = L.list[+e.target.dataset.i]; if (it) want(it); } }, { root: $('#strip'), rootMargin: '0px 400px' });
+$('#strip').onclick = e => { const b = e.target.closest('button'); if (b) go(L.list[+b.dataset.i]); };
+function go(it) { if (!it || it === cur) return; if (cropMode) endCrop(true); openPhoto(it); }
+const step = d => { const i = L.list.indexOf(cur); if (i < 0) return; go(L.list[i + d]); };
+$('#prev').onclick = () => step(-1); $('#next').onclick = () => step(1);
+document.addEventListener('keydown', e => {
+  if ($('#edit').hidden || !$('#dx').hidden || e.target.tagName === 'SELECT') return;
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); doUndo(e.shiftKey); return; }
+  if (e.target.type === 'range') return;
+  if (e.key === 'ArrowLeft') step(-1); else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === '\\' && !e.repeat) setBefore(true);
+});
+document.addEventListener('keyup', e => { if (e.key === '\\') setBefore(false); });
+
+// ---------- Export ----------
+let dl = null;
+(async () => { try { if (window.claude && window.claude.use) dl = await window.claude.use('downloads'); } catch (e) { dl = null; } })();
+let xo = { size: 0, fmt: 'jpg', q: 92 };
+function expDims() { const [ow, oh] = outDims(S, P.W, P.H, S.crop); const s = xo.size ? Math.min(1, xo.size / Math.max(ow, oh)) : 1; return [Math.round(ow * s), Math.round(oh * s)]; }
+function dxInfo() { const [w, h] = expDims(); $('#dx-dim').textContent = 'Ergebnis: ' + w + ' × ' + h + ' Pixel, ' + (w * h / 1e6).toFixed(1).replace('.', ',') + ' Megapixel.' + (cur?.fromPreview ? ' Quelle ist die eingebettete RAW-Vorschau.' : ''); $('#dx-qw').hidden = xo.fmt === 'png'; }
+$('#b-export').onclick = () => { if (!P.prevT) return; if (cropMode) endCrop(true); $('#dx').hidden = false; dxInfo(); };
+$('#dx-size').onclick = e => { const b = e.target.closest('button'); if (!b) return; xo.size = +b.dataset.s; $('#dx-size').querySelectorAll('button').forEach(n => n.classList.toggle('on', n === b)); dxInfo(); };
+$('#dx-fmt').onclick = e => { const b = e.target.closest('button'); if (!b) return; xo.fmt = b.dataset.f; $('#dx-fmt').querySelectorAll('button').forEach(n => n.classList.toggle('on', n === b)); dxInfo(); };
+$('#dx-q').oninput = e => { xo.q = +e.target.value; $('#dx-qv').textContent = xo.q; };
+$('#dx-cancel').onclick = () => $('#dx').hidden = true;
+$('#dx-go').onclick = async () => {
+  const go = $('#dx-go'); go.disabled = true; go.textContent = 'Wird berechnet …';
+  try {
+    const blob = await renderExport();
+    const base = cur.name.replace(/\.[^.]+$/, ''), name = base + '_bearbeitet.' + xo.fmt;
+    $('#dx').hidden = true; await saveBlob(blob, name);
+  } catch (e) { toast('Export fehlgeschlagen: zu wenig Speicher? Kleinere Größe wählen.', 4500); console.error(e); }
+  go.disabled = false; go.textContent = 'Exportieren';
+};
+async function renderExport() {
+  const [ow, oh] = outDims(S, P.W, P.H, S.crop), [W, H] = expDims();
+  const fullT = tex(P.full);
+  const TS = Math.min(2048, MAXT), F = fbo(TS, TS);
+  const out = document.createElement('canvas'); out.width = W; out.height = H; const ox = out.getContext('2d');
+  for (let ty = 0; ty < H; ty += TS) for (let tx = 0; tx < W; tx += TS) {
+    const tw = Math.min(TS, W - tx), th = Math.min(TS, H - ty);
+    drawTo(F, fullT, P.W, P.H, S, { vw: tw, vh: th, outW: W, outH: H, tile: [tx / W, ty / H, tw / W, th / H], sharpScale: Math.min(1, W / ow) });
+    const px = readFbo(F, tw, th), id = new ImageData(tw, th);
+    for (let y = 0; y < th; y++) id.data.set(px.subarray((th - 1 - y) * tw * 4, (th - y) * tw * 4), y * tw * 4);
+    ox.putImageData(id, tx, ty);
+    await new Promise(r => setTimeout(r, 0));
+  }
+  F.free(); gl.deleteTexture(fullT); gl.bindFramebuffer(gl.FRAMEBUFFER, null); requestDraw();
+  const mime = { jpg: 'image/jpeg', png: 'image/png', webp: 'image/webp' }[xo.fmt];
+  return await new Promise((res, rej) => out.toBlob(b => b ? res(b) : rej(new Error('toBlob')), mime, xo.q / 100));
+}
+async function saveBlob(blob, name) {
+  let done = false;
+  if (dl) {
+    try { await dl.save({ filename: name, data: blob }); toast('Gespeichert: ' + name); done = true; }
+    catch (e) { if (e && e.code === 'declined') { toast('Speichern abgebrochen'); return; } if (e && e.code === 'host_unavailable') toast('Diese App kann keine Dateien speichern. Bitte das Fotolabor im Browser (Chrome) öffnen.', 5000); }
+  }
+  const url = URL.createObjectURL(blob);
+  if (!done && !inFrame) { const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove(); done = true; }
+  $('#dr-t').textContent = name + ' · ' + (blob.size / 1048576).toFixed(1).replace('.', ',') + ' MB' + (done ? ' · liegt im Download-Ordner' : '');
+  $('#dr-img').src = url; $('#dr').hidden = false;
+}
+$('#dr-ok').onclick = () => { $('#dr').hidden = true; };
+
+// ---------- Start ----------
+try { if (gl) { initGL(); P.dummy = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, P.dummy); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } } catch (e) { console.error(e); toast('Grafikfehler: ' + e.message, 6000); }
+render();
+}
+</script>
+<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+</body>
+</html>

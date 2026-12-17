@@ -1,0 +1,21 @@
+Fotolabor als eigene App auf dem Tablet
+
+Diese Dateien muessen einmal auf einen Webspace mit https, danach installierst du die App in Chrome.
+
+Weg A: GitHub Pages (kostenlos, dauerhaft)
+1. Auf github.com ein kostenloses Konto anlegen.
+2. Neues Repository "fotolabor" anlegen (Public).
+3. "Add file" > "Upload files": alle Dateien aus diesem Ordner hineinziehen (nicht den Ordner selbst), "Commit changes".
+4. Settings > Pages > Branch "main", Ordner "/ (root)" > Save.
+5. Nach 1-2 Minuten ist die App unter https://DEINNAME.github.io/fotolabor/ erreichbar.
+
+Weg B: Netlify Drop
+1. app.netlify.com/drop im Browser am PC oeffnen, kostenloses Konto anlegen.
+2. Den Ordner "Fotolabor" in das Feld ziehen. Fertig, du bekommst eine Adresse.
+
+Auf dem Tablet:
+1. Die Adresse in Chrome oeffnen.
+2. Menue (drei Punkte) > "App installieren" bzw. "Zum Startbildschirm hinzufuegen".
+3. Ab jetzt startet das Fotolabor ueber das eigene Symbol, ohne Browserleiste, auch offline.
+
+Deine Fotos werden dabei nie hochgeladen. Hochgeladen wird nur das Programm selbst.
