@@ -55,6 +55,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
     <button class="ib" id="b-before" title="Gedrückt halten: Original zeigen" aria-label="Vorher anzeigen"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14"/><path d="M3 15l5-5 4 4" /></svg></button>
     <button class="ib" id="b-copy" title="Einstellungen kopieren" aria-label="Einstellungen kopieren"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
     <button class="ib" id="b-paste" title="Einstellungen einfügen" aria-label="Einstellungen einfügen" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg></button>
+    <button class="ib" id="b-batch" title="Bearbeitung auf andere Fotos übertragen" aria-label="Auf andere Fotos übertragen"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="11" height="11" rx="2"/><path d="M8 5h11v11"/><path d="M11 2h11v11" opacity=".5"/></svg></button>
     <button class="btn pri" id="b-export"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Exportieren</span></button>
   </div>
 </header>
@@ -105,12 +106,29 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .hint ol{margin:6px 0 0;padding-left:20px}
 .hint li{margin:3px 0}
 #recent{margin:-10px 0 22px}
+.tile .chk{position:absolute;left:6px;top:6px;width:28px;height:28px;border-radius:50%;border:2px solid rgba(255,255,255,.85);background:rgba(0,0,0,.35);display:none}
+#grid.selecting .tile .chk{display:block}
+#grid.selecting .star{display:none}
+.tile.sel .chk{background:var(--ac);border-color:var(--ac)}
+.tile.sel .chk::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.tile.sel .fr{box-shadow:0 0 0 3px var(--ac)}
+#selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + var(--sb));z-index:30;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center;background:rgba(24,24,24,.97);border:1px solid var(--ln);border-radius:16px;padding:8px 10px;box-shadow:0 18px 50px rgba(0,0,0,.6);max-width:calc(100% - 24px)}
+#selcount{padding:0 8px;font-weight:600;white-space:nowrap}
+.bsrc{display:flex;gap:12px;align-items:center;margin:4px 0 6px}
+.bsrc img{width:84px;height:64px;object-fit:cover;border-radius:8px;background:var(--p2)}
+.bgrp{display:flex;flex-direction:column;gap:2px;margin:8px 0}
+.bgrp label{display:flex;align-items:center;gap:12px;min-height:44px;font-size:15px;cursor:pointer}
+.bgrp input{width:22px;height:22px;accent-color:var(--ac);flex:none}
+.bgrp small{display:block;color:var(--t2);font-size:13px}
+.ver{font-size:12.5px;color:var(--t3);margin-top:18px}
+#view{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 </style>
 <main id="lib">
   <div class="lbar" id="lbar" hidden>
     <div class="grp">
       <button class="btn" id="b-more-folder"><svg class="i" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Ordner öffnen</button>
       <button class="btn" id="b-more-files"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Fotos hinzufügen</button>
+      <button class="btn" id="b-select"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="m8 12 3 3 5-6"/></svg>Auswählen</button>
       <button class="btn" id="b-clear" title="Bibliothek leeren">Leeren</button>
     </div>
     <span class="sp"></span>
@@ -143,8 +161,10 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
         </ol>
         <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
       </div>
+      <p class="ver">Fotolabor, Version vom 17.12.2026, 20:15</p>
     </div>
   </div>
+  <div id="selbar" hidden><span id="selcount"></span><button class="btn" id="sel-all">Alle</button><button class="btn" id="sel-none">Keine</button><button class="btn pri" id="sel-apply">Bearbeitung übertragen …</button><button class="btn" id="sel-undo" hidden>Rückgängig</button><button class="btn" id="sel-done">Fertig</button></div>
   <input type="file" id="in-dir" webkitdirectory multiple hidden>
   <input type="file" id="in-files" multiple hidden>
   <input type="file" id="in-gal" accept="image/*" multiple hidden>
@@ -264,6 +284,15 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
     <div class="ft"><button class="btn" id="dx-cancel">Abbrechen</button><button class="btn pri" id="dx-go">Exportieren</button></div>
   </div>
 </div>
+<div class="dlg" id="db" hidden>
+  <div class="box" role="dialog" aria-labelledby="db-h">
+    <h2 id="db-h">Bearbeitung übertragen</h2>
+    <div class="bsrc"><img id="db-img" alt=""><div><b id="db-name"></b><div class="note" style="margin:2px 0 0">Diese Einstellungen werden auf <b id="db-n"></b> übertragen.</div></div></div>
+    <div class="bgrp" id="db-grp"></div>
+    <p class="note" id="db-warn" hidden>Masken, Retusche und Verformen sitzen an festen Stellen im Bild. Sie passen nur, wenn das Motiv auf den anderen Fotos genau gleich liegt, zum Beispiel bei einer Serie vom Stativ.</p>
+    <div class="ft"><button class="btn" id="db-cancel">Abbrechen</button><button class="btn pri" id="db-go">Übertragen</button></div>
+  </div>
+</div>
 <div class="dlg" id="dr" hidden>
   <div class="box" role="dialog" aria-labelledby="dr-h">
     <h2 id="dr-h">Fertig</h2>
@@ -279,6 +308,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 {
 'use strict';
 const $ = s => document.querySelector(s);
+const APPVER = '17.12.2026, 20:15';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
@@ -436,7 +466,7 @@ function listed() {
   return a.sort(by);
 }
 const starSvg = '<svg class="i" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8l-5.4 2.9 1.1-6.1L3.2 9.4l6.1-.8z"/></svg>';
-const tObs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const it = L.list[+e.target.dataset.i]; if (it) want(it, e.target); } }, { root: grid, rootMargin: '700px 0px' });
+const tObs = new IntersectionObserver(es => { for (const e of es) if (e.isIntersecting) { const it = L.list[+e.target.dataset.i]; if (it) { want(it, e.target); if (it.thumb && !it.ethumb && edited(it)) wantE(it); } } }, { root: grid, rootMargin: '700px 0px' });
 function render() {
   const has = L.items.length > 0;
   emptyEl.hidden = has; $('#lbar').hidden = !has;
@@ -448,17 +478,18 @@ function render() {
   if (!L.list.length) { grid.insertAdjacentHTML('beforeend', '<p class="none" style="grid-column:1/-1;color:var(--t2)">Keine Fotos für diesen Filter.</p>'); return; }
   const html = L.list.map((it, i) => {
     const b = (it.raw ? '<span class="bdg">' + esc(ext(it.name).toUpperCase()) + '</span>' : '') + (edited(it) ? '<span class="bdg ed">bearbeitet</span>' : '');
-    const img = it.thumb ? '<img class="ok" src="' + it.thumb + '" alt="">' : it.tstate === 3 ? '<span class="bad">Keine Vorschau möglich</span>' : '<img alt="">';
-    return '<div class="tile' + (it === cur ? ' cur' : '') + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ' bearbeiten"><div class="fr' + (it.thumb || it.tstate === 3 ? '' : ' wait') + '">' + img + '<span class="badges">' + b + '</span><button class="star' + (meta[it.key]?.fav ? ' on' : '') + '" aria-label="Favorit">' + starSvg + '</button></div><span class="nm">' + esc(it.name) + '</span></div>';
+    const img = it.thumb ? '<img class="ok" src="' + (it.ethumb || it.thumb) + '" alt="">' : it.tstate === 3 ? '<span class="bad">Keine Vorschau möglich</span>' : '<img alt="">';
+    return '<div class="tile' + (it === cur ? ' cur' : '') + (SEL.on && SEL.set.has(it.key) ? ' sel' : '') + '" data-i="' + i + '" role="button" tabindex="0" aria-label="' + esc(it.name) + ' bearbeiten"><div class="fr' + (it.thumb || it.tstate === 3 ? '' : ' wait') + '">' + img + '<span class="badges">' + b + '</span><span class="chk"></span><button class="star' + (meta[it.key]?.fav ? ' on' : '') + '" aria-label="Favorit">' + starSvg + '</button></div><span class="nm">' + esc(it.name) + '</span></div>';
   }).join('');
   grid.insertAdjacentHTML('beforeend', html);
   grid.querySelectorAll('.tile').forEach(t => tObs.observe(t));
+  grid.classList.toggle('selecting', SEL.on); selBar();
 }
 function tileOf(it) { const i = L.list.indexOf(it); return i < 0 ? null : grid.querySelector('.tile[data-i="' + i + '"]'); }
 function paintTile(it) {
   const t = tileOf(it); if (!t) return; const fr = t.querySelector('.fr');
   fr.classList.remove('wait');
-  if (it.thumb) { const im = fr.querySelector('img') || fr.insertBefore(document.createElement('img'), fr.firstChild); im.onload = () => im.classList.add('ok'); im.src = it.thumb; }
+  if (it.thumb) { const im = fr.querySelector('img') || fr.insertBefore(document.createElement('img'), fr.firstChild); im.onload = () => im.classList.add('ok'); im.src = it.ethumb || it.thumb; }
   else if (it.tstate === 3) { const im = fr.querySelector('img'); if (im) im.remove(); if (!fr.querySelector('.bad')) fr.insertAdjacentHTML('afterbegin', '<span class="bad">Keine Vorschau möglich</span>'); }
   if (!$('#edit').hidden) updateStrip(it);
 }
@@ -469,7 +500,7 @@ function want(it) { if (it.tstate) return; it.tstate = 1; queue.push(it); totalN
 function pump() {
   while (running < 3 && queue.length) {
     const it = queue.pop(); running++;
-    makeThumb(it).catch(() => { it.tstate = 3; }).finally(() => { running--; doneN++; if (it.tstate !== 3) it.tstate = 2; paintTile(it); progress(); pump(); });
+    makeThumb(it).catch(() => { it.tstate = 3; }).finally(() => { running--; doneN++; if (it.tstate !== 3) it.tstate = 2; paintTile(it); if (it.thumb && edited(it)) wantE(it); progress(); pump(); });
   }
   progress();
 }
@@ -558,16 +589,115 @@ $('#folder').onchange = e => { L.folder = e.target.value; render(); };
 $('#zoom').oninput = e => { L.size = +e.target.value; grid.style.setProperty('--sz', L.size + 'px'); ls.set('fl:size', L.size); };
 grid.addEventListener('click', e => {
   const t = e.target.closest('.tile'); if (!t) return; const it = L.list[+t.dataset.i];
+  if (SEL.on && !e.target.closest('.star')) { if (SEL.set.has(it.key)) SEL.set.delete(it.key); else SEL.set.add(it.key); t.classList.toggle('sel', SEL.set.has(it.key)); selBar(); return; }
   if (e.target.closest('.star')) { const m = meta[it.key] || (meta[it.key] = {}); m.fav = !m.fav; saveMeta(); e.target.closest('.star').classList.toggle('on', m.fav); return; }
   openPhoto(it);
 });
 grid.addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && e.target.classList.contains('tile')) { e.preventDefault(); openPhoto(L.list[+e.target.dataset.i]); } });
+
+// ---------- Bearbeitete Vorschaubilder ----------
+const eQ = []; let eBusy = false;
+function wantE(it, force) { if (!it.thumb) return; if (force) it.eStale = true; if (!eQ.includes(it)) eQ.push(it); if (!eBusy) setTimeout(pumpE, 60); }
+async function pumpE() {
+  if (eBusy || !gl || !prog) return; eBusy = true;
+  while (eQ.length) { const it = eQ.shift(); try { await makeEThumb(it); } catch (er) { console.warn(er); } await new Promise(r => setTimeout(r, 15)); }
+  eBusy = false;
+}
+async function makeEThumb(it) {
+  const st = ls.get('fl:s:' + it.key, null);
+  if (!st) { if (it.ethumb) URL.revokeObjectURL(it.ethumb); it.ethumb = null; paintTile(it); return; }
+  if (it.ethumb && !it.eStale) return;
+  const img = new Image(); img.src = it.thumb; await img.decode();
+  const s = Object.assign(clone(DEF), st); s.masks = s.masks.filter(m => m.type !== 'brush'); s.liq = [];
+  const W = img.naturalWidth, H = img.naturalHeight;
+  const b1 = document.createElement('canvas'); b1.width = Math.max(4, Math.round(W * 96 / Math.max(W, H))); b1.height = Math.max(4, Math.round(H * 96 / Math.max(W, H)));
+  const bx = b1.getContext('2d'); bx.filter = 'blur(1.5px)'; bx.drawImage(img, 0, 0, b1.width, b1.height);
+  const keep = { W: P.W, H: P.H, blurT: P.blurT, bw: P.bw, bh: P.bh, mT: P.mT, lq: P.lq };
+  const tI = tex(img), tB = tex(b1);
+  Object.assign(P, { W, H, blurT: tB, bw: b1.width, bh: b1.height, mT: [], lq: null });
+  const [ow, oh] = outDims(s, W, H, s.crop), k = Math.min(1, 420 / Math.max(ow, oh)), w = Math.max(1, Math.round(ow * k)), h = Math.max(1, Math.round(oh * k));
+  const F = fbo(w, h);
+  drawTo(F, tI, W, H, s, { vw: w, vh: h, outW: ow, outH: oh, sharpScale: .5 });
+  const px = readFbo(F, w, h); F.free(); gl.deleteTexture(tI); gl.deleteTexture(tB); gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  Object.assign(P, keep); geoCache.key = '';
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const id = new ImageData(w, h);
+  for (let y = 0; y < h; y++) id.data.set(px.subarray((h - 1 - y) * w * 4, (h - y) * w * 4), y * w * 4);
+  c.getContext('2d').putImageData(id, 0, 0);
+  const blob = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+  if (it.ethumb) URL.revokeObjectURL(it.ethumb); it.ethumb = URL.createObjectURL(blob); it.eStale = false;
+  paintTile(it); if (!$('#edit').hidden) updateStrip(it);
+  if (it === cur) requestDraw();
+}
+
+// ---------- Auswahl und Stapelbearbeitung ----------
+const SEL = { on: false, set: new Set(), last: null };
+function selBar() {
+  const b = $('#selbar'); b.hidden = !SEL.on || $('#lib').hidden;
+  $('#b-select').classList.toggle('pri', SEL.on);
+  if (!SEL.on) return;
+  const n = SEL.set.size; $('#selcount').textContent = n + ' ausgewählt';
+  $('#sel-apply').disabled = !n; $('#sel-undo').hidden = !SEL.last;
+}
+function setSel(on) { SEL.on = on; if (!on) SEL.set.clear(); render(); }
+$('#b-select').onclick = () => setSel(!SEL.on);
+$('#sel-done').onclick = () => setSel(false);
+$('#sel-all').onclick = () => { L.list.forEach(i => SEL.set.add(i.key)); render(); };
+$('#sel-none').onclick = () => { SEL.set.clear(); render(); };
+const BGROUPS = [
+  ['licht', 'Licht und Look', 'Belichtung, Kontrast, Lichter, Tiefen, Weiß, Schwarz', ['exp', 'con', 'hi', 'sh', 'wh', 'bl', 'look'], true],
+  ['farbe', 'Farbe', 'Weißabgleich, Dynamik, Sättigung, Farbbereiche, Schwarzweiß', ['temp', 'tint', 'vib', 'sat', 'hh', 'hs', 'hl', 'spSH', 'spSA', 'spHH', 'spHA', 'bal', 'bw'], true],
+  ['fx', 'Effekte', 'Klarheit, Dunst, Vignette, Körnung, Matt', ['clar', 'dehaze', 'vig', 'grain', 'fade'], true],
+  ['detail', 'Details', 'Schärfen und Rauschreduzierung', ['sharp', 'nrl', 'nrc'], true],
+  ['geo', 'Zuschnitt und Perspektive', 'Ausschnitt, Drehen, Begradigen, Perspektive', ['crop', 'rot', 'flip', 'ang', 'pv', 'ph'], false],
+  ['masks', 'Lokale Masken', 'Pinsel, Verlauf, Radial', ['masks'], false, 1],
+  ['spots', 'Retusche-Punkte', 'Entfernte Pickel und Flecken', ['spots'], false, 1],
+  ['liq', 'Verformen', 'Geschobene oder zusammengezogene Bereiche', ['liq'], false, 1],
+];
+let bSrc = null;
+function openBatch() {
+  const src = cur && ls.get('fl:s:' + cur.key, null);
+  if (!src) { toast('Öffne zuerst das Foto, dessen Bearbeitung du übernehmen willst, und bearbeite es. Dann hier die Ziel-Fotos auswählen.', 5500); return; }
+  const targets = L.items.filter(i => SEL.set.has(i.key) && i !== cur);
+  if (!targets.length) { toast('Wähle mindestens ein anderes Foto als „' + cur.name + '“ aus.'); return; }
+  bSrc = Object.assign(clone(DEF), src);
+  $('#db-img').src = cur.ethumb || cur.thumb || ''; $('#db-name').textContent = cur.name;
+  $('#db-n').textContent = targets.length === 1 ? '1 Foto' : targets.length + ' Fotos';
+  const has = g => g[0] === 'masks' ? bSrc.masks.length : g[0] === 'spots' ? bSrc.spots.length : g[0] === 'liq' ? bSrc.liq.length : g[0] === 'geo' ? (bSrc.rot || bSrc.flip || bSrc.ang || bSrc.pv || bSrc.ph || bSrc.crop.w < 1 || bSrc.crop.h < 1) : true;
+  const gs = BGROUPS.filter(has);
+  $('#db-grp').innerHTML = gs.map(g => '<label><input type="checkbox" data-g="' + g[0] + '"' + (g[4] ? ' checked' : '') + '><span>' + esc(g[1]) + '<small>' + esc(g[2]) + '</small></span></label>').join('');
+  $('#db-warn').hidden = !gs.some(g => g[5]);
+  $('#db').hidden = false;
+}
+$('#sel-apply').onclick = openBatch;
+$('#db-cancel').onclick = () => $('#db').hidden = true;
+$('#db-go').onclick = () => {
+  const on = [...$('#db-grp').querySelectorAll('input:checked')].map(i => i.dataset.g);
+  if (!on.length) { toast('Nichts ausgewählt'); return; }
+  const keys = BGROUPS.filter(g => on.includes(g[0])).flatMap(g => g[3]);
+  const targets = L.items.filter(i => SEL.set.has(i.key) && i !== cur);
+  SEL.last = targets.map(it => [it, ls.get('fl:s:' + it.key, null)]);
+  for (const it of targets) {
+    const t = Object.assign(clone(DEF), ls.get('fl:s:' + it.key, null) || {});
+    for (const k of keys) t[k] = clone(bSrc[k]);
+    if (!on.includes('licht')) t.look = t.look || '';
+    ls.set('fl:s:' + it.key, t); wantE(it, true);
+  }
+  $('#db').hidden = true; render();
+  toast('Bearbeitung auf ' + targets.length + (targets.length === 1 ? ' Foto' : ' Fotos') + ' übertragen');
+};
+$('#sel-undo').onclick = () => {
+  if (!SEL.last) return;
+  for (const [it, prev] of SEL.last) { if (prev) ls.set('fl:s:' + it.key, prev); else ls.del('fl:s:' + it.key); wantE(it, true); }
+  SEL.last = null; render(); toast('Übertragung rückgängig gemacht');
+};
+$('#b-batch').onclick = () => { if (!cur) return; persistNow(); switchView('lib'); SEL.on = true; SEL.set.clear(); render(); toast('Tippe die Fotos an, die dieselbe Bearbeitung bekommen sollen, dann auf „Bearbeitung übertragen“.', 5000); };
 
 // ---------- Ansicht wechseln ----------
 function switchView(v) {
   $('#lib').hidden = v !== 'lib'; $('#edit').hidden = v !== 'edit'; $('#etools').hidden = v !== 'edit';
   $('#vseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
   if (v === 'edit') { layout(); requestDraw(); }
+  selBar();
   if (v === 'lib' && cur) { const t = tileOf(cur); grid.querySelectorAll('.tile.cur').forEach(n => n.classList.remove('cur')); if (t) { t.classList.add('cur'); t.scrollIntoView({ block: 'nearest' }); } }
 }
 $('#vseg').onclick = e => { const b = e.target.closest('button'); if (b && !b.disabled) switchView(b.dataset.v); };
@@ -1017,7 +1147,7 @@ function buildPanel() {
     h = '<div class="sec">Bewertung</div><div class="stars" id="stars">' + [1, 2, 3, 4, 5].map(i => '<button data-r="' + i + '"' + (i <= r ? ' class="on"' : '') + ' aria-label="' + i + ' Sterne">' + starSvg + '</button>').join('') + '</div>' +
       tog('fav', 'Favorit', fav) +
       '<div class="sec">Foto</div><div class="kv">' + rows.map(([a, b]) => '<span>' + a + '</span><b style="font-weight:500">' + esc(b || '') + '</b>').join('') + '</div>' +
-      '<p class="note" style="margin-top:16px">Bearbeitungen werden auf diesem Tablet im Browser gespeichert und beim nächsten Öffnen desselben Fotos wieder geladen. Die Originaldatei bleibt unverändert.</p>';
+      '<p class="note" style="margin-top:16px">Bearbeitungen werden auf diesem Tablet im Browser gespeichert und beim nächsten Öffnen desselben Fotos wieder geladen. Die Originaldatei bleibt unverändert.</p><p class="ver">Fotolabor, Version vom ' + APPVER + '</p>';
   }
   b.innerHTML = h;
   if (tab === 'looks') paintLookThumbs();
@@ -1088,9 +1218,11 @@ function commit(prev) {
   if (prev == null || prev === JSON.stringify(S)) return;
   undo.push(prev); if (undo.length > 120) undo.shift(); redo = []; undoBtns(); persist();
 }
+let saveFn = null;
+function persistNow() { if (saveFn) { clearTimeout(saveT); const f = saveFn; saveFn = null; f(); } }
 function persist() {
   clearTimeout(saveT); const it = cur; const st = clone(S);
-  saveT = setTimeout(() => { if (!it) return; const def = JSON.stringify(Object.assign({}, st, { look: '' })) === JSON.stringify(Object.assign({}, DEF, { look: '' })); if (def) ls.del('fl:s:' + it.key); else ls.set('fl:s:' + it.key, st); updateStrip(it); const tl = tileOf(it); if (tl) { const bd = tl.querySelector('.badges'); const has = !def; let e = bd.querySelector('.ed'); if (has && !e) bd.insertAdjacentHTML('beforeend', '<span class="bdg ed">bearbeitet</span>'); if (!has && e) e.remove(); } }, 250);
+  saveT = setTimeout(saveFn = () => { saveFn = null; if (!it) return; const def = JSON.stringify(Object.assign({}, st, { look: '' })) === JSON.stringify(Object.assign({}, DEF, { look: '' })); if (def) ls.del('fl:s:' + it.key); else ls.set('fl:s:' + it.key, st); if (def) { if (it.ethumb) URL.revokeObjectURL(it.ethumb); it.ethumb = null; paintTile(it); } else wantE(it, true); updateStrip(it); const tl = tileOf(it); if (tl) { const bd = tl.querySelector('.badges'); const has = !def; let e = bd.querySelector('.ed'); if (has && !e) bd.insertAdjacentHTML('beforeend', '<span class="bdg ed">bearbeitet</span>'); if (!has && e) e.remove(); } }, 250);
 }
 function undoBtns() { $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length; }
 function doUndo(r) { const from = r ? redo : undo, to = r ? undo : redo; if (!from.length) return; to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); if (cropMode) cropDraft = clone(S.crop); selM = Math.min(selM, S.masks.length - 1); if (selM < 0 && S.masks.length) selM = 0; selSpot = -1; rebuildMasks(); rebuildLiq(); undoBtns(); persist(); buildPanel(); layout(); requestDraw(); }
@@ -1414,7 +1546,7 @@ view.addEventListener('pointermove', e => {
   if (drag) { cropMove(e); return; }
   if (gdrag) { gradMove(e); return; }
   if (hdrag) { healMove(e); return; }
-  if (pan && !lpOn && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 10) clearTimeout(lpT);
+  if (pan && !lpOn && Math.hypot(e.clientX - pan.x, e.clientY - pan.y) > 18) clearTimeout(lpT);
   if (pan && Z.z > 1 && !lpOn) { Z.x = pan.ox + e.clientX - pan.x; Z.y = pan.oy + e.clientY - pan.y; clampZ(); applyZ(); }
 });
 const endPtr = e => {
@@ -1426,7 +1558,8 @@ const endPtr = e => {
   if (hdrag && !ptrs.size) { hdrag = null; commit(dragPrev); requestDraw(); }
   if (ptrs.size < 2) pinch = null; if (!ptrs.size) { pan = null; drag = null; }
 };
-view.addEventListener('pointerup', endPtr); view.addEventListener('pointercancel', endPtr);
+view.addEventListener('pointerup', endPtr);
+view.addEventListener('contextmenu', e => e.preventDefault()); view.addEventListener('pointercancel', endPtr);
 view.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') { hoverPt = null; drawOverlay(); } });
 view.addEventListener('wheel', e => { if (cropMode) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, Math.max(1, Math.min(8, Z.z * Math.exp(-e.deltaY * .0015)))); }, { passive: false });
 function zoomAt(px, py, z) { const v = view.getBoundingClientRect(); const cx = px - v.left - v.width / 2, cy = py - v.top - v.height / 2; Z.x = cx - (cx - Z.x) * z / Z.z; Z.y = cy - (cy - Z.y) * z / Z.z; Z.z = z; if (z === 1) Z.x = Z.y = 0; clampZ(); applyZ(); }
@@ -1435,8 +1568,8 @@ function clampZ() { const mx = disp.w * (Z.z - 1) / 2 + 40, my = disp.h * (Z.z -
 // ---------- Filmstreifen ----------
 function updateStrip(only) {
   const s = $('#strip');
-  if (only) { const i = L.list.indexOf(only); const b = s.children[i]; if (b && s.children.length === L.list.length && only.thumb && !b.querySelector('img')) b.innerHTML = '<img src="' + only.thumb + '" alt="">'; return; }
-  s.innerHTML = L.list.map((it, i) => '<button data-i="' + i + '"' + (it === cur ? ' class="on"' : '') + ' aria-label="' + esc(it.name) + '">' + (it.thumb ? '<img src="' + it.thumb + '" alt="">' : '') + '</button>').join('');
+  if (only) { const i = L.list.indexOf(only); const b = s.children[i]; if (b && s.children.length === L.list.length && only.thumb) b.innerHTML = '<img src="' + (only.ethumb || only.thumb) + '" alt="">'; return; }
+  s.innerHTML = L.list.map((it, i) => '<button data-i="' + i + '"' + (it === cur ? ' class="on"' : '') + ' aria-label="' + esc(it.name) + '">' + (it.thumb ? '<img src="' + (it.ethumb || it.thumb) + '" alt="">' : '') + '</button>').join('');
   const on = s.querySelector('.on'); if (on) on.scrollIntoView({ inline: 'center', block: 'nearest' });
   sObs.disconnect(); s.querySelectorAll('button').forEach(b => { if (!L.list[+b.dataset.i].thumb) sObs.observe(b); });
 }
@@ -1509,6 +1642,6 @@ try { if (gl) { initGL(); P.dummy = gl.createTexture(); gl.bindTexture(gl.TEXTUR
 render();
 }
 </script>
-<script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));</script>
+<script>if ("serviceWorker" in navigator) { addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {})); let rl = false; navigator.serviceWorker.addEventListener("controllerchange", () => { if (!rl && document.getElementById("edit").hidden) { rl = true; location.reload(); } }); }</script>
 </body>
 </html>
