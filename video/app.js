@@ -1,7 +1,7 @@
 // Videolabor – einfacher Videoschnitt mit Looks, Reframing und KI-Ton. Alles läuft lokal im Browser.
 {
 'use strict';
-const APPVER = '17.12.2026, 22:00';
+const APPVER = '17.12.2026, 21:00';
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -15,7 +15,7 @@ $('#ver1').textContent = 'Videolabor, Version vom ' + APPVER;
 
 // ---------- IndexedDB ----------
 let idb = null;
-const idbReady = new Promise(res => { try { const r = indexedDB.open('videolabor', 1); r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('thumbs'); d.createObjectStore('kv'); d.createObjectStore('blobs'); }; r.onsuccess = () => { idb = r.result; res(); }; r.onerror = () => res(); } catch (e) { res(); } });
+const idbReady = new Promise(res => { try { const r = indexedDB.open('videolabor', 2); r.onupgradeneeded = () => { const d = r.result; ['thumbs', 'kv', 'blobs', 'wave'].forEach(n => { if (!d.objectStoreNames.contains(n)) d.createObjectStore(n); }); }; r.onsuccess = () => { idb = r.result; res(); }; r.onerror = () => res(); } catch (e) { res(); } });
 const idbGet = (st, k) => new Promise(res => { if (!idb) return res(null); try { const q = idb.transaction(st).objectStore(st).get(k); q.onsuccess = () => res(q.result || null); q.onerror = () => res(null); } catch (e) { res(null); } });
 const idbPut = (st, k, v) => { if (!idb) return; try { idb.transaction(st, 'readwrite').objectStore(st).put(v, k); } catch (e) {} };
 const idbDel = (st, k) => { if (!idb) return; try { idb.transaction(st, 'readwrite').objectStore(st).delete(k); } catch (e) {} };
@@ -434,35 +434,42 @@ function syncAudio() {
 
 // ---------- Zeitleiste ----------
 const tl = $('#tl'), tli = $('#tli');
+const DR = { moved: false, active: false };
 const TL = { pps: ls.get('vl:pps', 40), prog: false, user: false };
 const padL = () => tl.clientWidth / 2;
 function setScroll(x) { x = Math.round(x); if (Math.abs(tl.scrollLeft - x) < 1) return; TL.prog = true; tl.scrollLeft = x; }
 function tickStep() { for (const s of [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300]) if (s * TL.pps >= 70) return s; return 600; }
 let SEL = null; // { type:'audio', id }
 function renderTL() {
+  if (DR.active) return;
   const T = total(), pad = padL(), W = T * TL.pps + pad * 2;
   const aEnd = P.audio.reduce((a, i) => Math.max(a, i.start + i.dur), 0);
   tli.style.width = Math.max(W, aEnd * TL.pps + pad * 2) + 'px';
   const st = tickStep(); let r = '<div id="ruler">'; const maxT = Math.max(T, aEnd);
   for (let t = 0; t <= maxT + 0.001; t += st) r += '<span style="left:' + (pad + t * TL.pps) + 'px">' + fmtT(t, st < 1) + '</span><i style="left:' + (pad + t * TL.pps) + 'px"></i>';
   r += '</div>';
-  let v = '<div class="trk v">'; const S = starts(); const cur = locate(E.t);
+  const lab = n => '<span class="tlab" style="left:' + (pad - 8) + 'px">' + n + '</span>';
+  let v = '<div class="trk v">' + lab('Video'), o = '<div class="trk o">' + lab('Originalton'); const S = starts(); const cur = locate(E.t);
   P.clips.forEach((c, i) => {
-    const m = M.get(c.key), miss = !m || !m.file;
+    const m = M.get(c.key), miss = !m || !m.file; if (m) wantWave(m);
     const b = []; if (c.speed !== 1) b.push(c.speed + '×'); if (c.look !== 'none') b.push(esc(lookOf(c.look).n)); if (c.kf.length) b.push('Schwenk'); if (c.mute) b.push('stumm');
     const isCur = cur && cur.i === i && (!SEL || SEL.type !== 'audio');
-    v += '<div class="clip' + (miss ? ' miss' : '') + (isCur ? ' cur' : '') + '" data-i="' + i + '" style="left:' + (pad + S[i] * TL.pps + 1) + 'px;width:' + Math.max(4, cdur(c) * TL.pps - 2) + 'px;' + (m && m.thumb ? 'background-image:url(' + m.thumb + ')' : '') + '"><span class="cl">' + (miss ? 'Datei fehlt: ' : '') + esc(c.name) + '</span><span class="cb">' + b.map(x => '<span>' + x + '</span>').join('') + '</span>' + (isCur ? '<span class="hd l" data-h="l"></span><span class="hd r" data-h="r"></span>' : '') + '</div>';
+    const L = pad + S[i] * TL.pps + 1, Wd = Math.max(4, cdur(c) * TL.pps - 2);
+    v += '<div class="clip' + (miss ? ' miss' : '') + (isCur ? ' cur' : '') + '" data-i="' + i + '" style="left:' + L + 'px;width:' + Wd + 'px;' + (m && m.thumb ? 'background-image:url(' + m.thumb + ')' : '') + '"><span class="cl">' + (miss ? 'Datei fehlt: ' : '') + esc(c.name) + '</span><span class="cb">' + b.map(x => '<span>' + x + '</span>').join('') + '</span>' + (isCur ? '<span class="hd l" data-h="l"></span><span class="hd r" data-h="r"></span>' : '') + '</div>';
+    o += '<div class="ot' + (c.mute || !c.vol || !P.origVol ? ' mute' : '') + (isCur ? ' cur' : '') + '" data-i="' + i + '" style="left:' + L + 'px;width:' + Wd + 'px"><canvas data-wk="' + esc(c.key) + '" data-t0="' + c.in + '" data-t1="' + c.out + '"></canvas>' + (c.mute ? '<span>stumm</span>' : '') + '</div>';
   });
-  v += '</div>';
-  const row = (k) => { let s = '<div class="trk ' + k + '">'; for (const it of P.audio) { if ((k === 'a2') !== isMusic(it)) continue; const on = SEL && SEL.type === 'audio' && SEL.id === it.id; s += '<div class="au ' + it.kind + (on ? ' on' : '') + '" data-a="' + it.id + '" style="left:' + (pad + it.start * TL.pps) + 'px;width:' + Math.max(6, it.dur * TL.pps) + 'px"><span>' + esc(it.name) + '</span>' + (on ? '<span class="hd l" data-h="l"></span><span class="hd r" data-h="r"></span>' : '') + '</div>'; } return s + '</div>'; };
-  tli.innerHTML = r + v + row('a1') + row('a2');
+  v += '</div>'; o += '</div>';
+  const row = (k, n) => { let s = '<div class="trk ' + k + '">' + lab(n); for (const it of P.audio) { if ((k === 'a2') !== isMusic(it)) continue; const m = M.get(it.key); if (m) wantWave(m); const on = SEL && SEL.type === 'audio' && SEL.id === it.id; s += '<div class="au ' + it.kind + (on ? ' on' : '') + '" data-a="' + it.id + '" style="left:' + (pad + it.start * TL.pps) + 'px;width:' + Math.max(6, it.dur * TL.pps) + 'px"><canvas data-wk="' + esc(it.key) + '" data-t0="' + it.in + '" data-t1="' + (it.in + it.dur) + '"></canvas><span>' + esc(it.name) + '</span>' + (on ? '<span class="hd l" data-h="l"></span><span class="hd r" data-h="r"></span>' : '') + '</div>'; } return s + '</div>'; };
+  tli.innerHTML = r + v + o + row('a1', 'Sprache') + row('a2', 'Musik');
+  tli.querySelectorAll('canvas[data-wk]').forEach(drawWave);
   setScroll(E.t * TL.pps);
   $('#nocl').hidden = P.clips.length > 0;
 }
-function updCur() { const cur = locate(E.t); const want = cur && (!SEL || SEL.type !== 'audio') ? cur.i : -1; const el = tli.querySelector('.clip.cur'); if (el && +el.dataset.i === want) return; if (!el && want < 0) return; renderTL(); }
+function updCur() { if (DR.active) return; const cur = locate(E.t); const want = cur && (!SEL || SEL.type !== 'audio') ? cur.i : -1; const el = tli.querySelector('.clip.cur'); if (el && +el.dataset.i === want) return; if (!el && want < 0) return; renderTL(); }
 function updTime() { $('#tc').innerHTML = fmtT(E.t) + ' <small>/ ' + fmtT(total()) + '</small>'; }
 tl.addEventListener('scroll', () => {
   if (TL.prog) { TL.prog = false; return; }
+  if (DR.active) return;
   if (E.playing && !TL.user) return;
   if (E.playing) pause();
   requestSeek(tl.scrollLeft / TL.pps); updCurSoon();
@@ -476,41 +483,168 @@ $('#z-in').onclick = () => zoomTL(1.4); $('#z-out').onclick = () => zoomTL(1 / 1
 tli.addEventListener('click', e => {
   if (DR.moved) return;
   const a = e.target.closest('.au'); if (a) { SEL = { type: 'audio', id: a.dataset.a }; renderTL(); showTab('audio'); return; }
-  const c = e.target.closest('.clip'); if (c) { const i = +c.dataset.i, S = starts(); SEL = null; if (!(E.t >= S[i] && E.t < S[i + 1])) { requestSeek(S[i] + 0.001); setScroll(E.t * TL.pps); } renderTL(); if (curTab === 'audio' || curTab === 'ki') showTab('clip'); else renderPane(); return; }
+  const c = e.target.closest('.clip, .ot'); if (c) { const i = +c.dataset.i, S = starts(); SEL = null; if (!(E.t >= S[i] && E.t < S[i + 1])) { requestSeek(S[i] + 0.001); setScroll(E.t * TL.pps); } renderTL(); if (curTab === 'audio' || curTab === 'ki') showTab('clip'); else renderPane(); return; }
   if (SEL) { SEL = null; renderTL(); renderPane(); }
 });
 // Ziehen: Trimm-Griffe und Audio verschieben
-const DR = { moved: false };
-tli.addEventListener('pointerdown', e => {
-  const h = e.target.closest('.hd'); const au = e.target.closest('.au.on');
-  if (!h && !au) return;
-  e.preventDefault(); e.stopPropagation();
-  const x0 = e.clientX; DR.moved = false;
-  let move, end;
-  if (h && h.closest('.clip')) {
-    const i = +h.closest('.clip').dataset.i, c = P.clips[i], m = M.get(c.key), o = { in: c.in, out: c.out }, side = h.dataset.h, el = h.closest('.clip');
-    const L0 = parseFloat(el.style.left), W0 = parseFloat(el.style.width); const p = PL[E.act];
-    move = ev => {
+tli.addEventListener('contextmenu', e => e.preventDefault());
+tl.addEventListener('touchmove', e => { if (DR.active) e.preventDefault(); }, { passive: false });
+function clipTrimFns(h, x0) {
+  const i = +h.closest('.clip').dataset.i, c = P.clips[i], m = M.get(c.key), o = { in: c.in, out: c.out }, side = h.dataset.h, el = h.closest('.clip');
+  const L0 = parseFloat(el.style.left), W0 = parseFloat(el.style.width); const p = PL[E.act];
+  return {
+    move: ev => {
       const dx = ev.clientX - x0; if (Math.abs(dx) > 3) DR.moved = true; const ds = dx / TL.pps * c.speed;
       if (side === 'l') { c.in = clamp(o.in + ds, 0, c.out - 0.2); const px = (c.in - o.in) / c.speed * TL.pps; el.style.left = (L0 + px) + 'px'; el.style.width = (W0 - px) + 'px'; if (E.ci === i && p.v.readyState >= 1 && !p.v.seeking) p.v.currentTime = c.in; }
       else { c.out = clamp(o.out + ds, c.in + 0.2, m ? m.dur : o.out); el.style.width = Math.max(4, cdur(c) * TL.pps - 2) + 'px'; if (E.ci === i && p.v.readyState >= 1 && !p.v.seeking) p.v.currentTime = Math.max(c.in, c.out - 0.04); }
       updTime();
-    };
-    end = () => { const S = starts(); E.t = clamp(E.t, S[i], S[i + 1] - 0.001); if (side === 'r') E.t = Math.min(E.t, S[i + 1] - 0.05); commit(); renderTL(); requestSeek(E.t); renderPane(); };
-  } else {
-    const it = P.audio.find(a => a.id === (au || h.closest('.au')).dataset.a); if (!it) return; const m = M.get(it.key); const o = { ...it }; const side = h ? h.dataset.h : null;
-    move = ev => {
+    },
+    end: () => { const S = starts(); E.t = clamp(E.t, S[i], S[i + 1] - 0.001); if (side === 'r') E.t = Math.min(E.t, S[i + 1] - 0.05); commit(); renderTL(); requestSeek(E.t); renderPane(); }
+  };
+}
+function audioDragFns(it, side, x0, el) {
+  const m = M.get(it.key); const o = { ...it };
+  return {
+    move: ev => {
       const dx = ev.clientX - x0; if (Math.abs(dx) > 3) DR.moved = true; const d = dx / TL.pps;
       if (!side) it.start = Math.max(0, o.start + d);
       else if (side === 'l') { const dd = clamp(d, -Math.min(o.in, o.start), o.dur - 0.2); it.in = o.in + dd; it.start = o.start + dd; it.dur = o.dur - dd; }
       else it.dur = clamp(o.dur + d, 0.2, (m ? m.dur : o.in + o.dur) - it.in);
-      const el = tli.querySelector('.au[data-a="' + it.id + '"]'); if (el) { el.style.left = (padL() + it.start * TL.pps) + 'px'; el.style.width = Math.max(6, it.dur * TL.pps) + 'px'; }
-    };
-    end = () => { commit(); renderTL(); renderPane(); };
-  }
-  const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); end(); setTimeout(() => { DR.moved = false; }, 0); };
-  addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+      el.style.left = (padL() + it.start * TL.pps) + 'px'; el.style.width = Math.max(6, it.dur * TL.pps) + 'px';
+    },
+    end: () => { commit(); renderTL(); renderPane(); }
+  };
+}
+function clipMoveFns(i, x0) {
+  const el = tli.querySelector('.clip[data-i="' + i + '"]'), ot = tli.querySelector('.ot[data-i="' + i + '"]');
+  const S = starts(), sc0 = tl.scrollLeft, r = tl.getBoundingClientRect(), pad = padL();
+  [el, ot].forEach(x => x && x.classList.add('drag'));
+  const mk = document.createElement('div'); mk.className = 'insm'; mk.hidden = true; tli.appendChild(mk);
+  let k = i, lastX = x0, raf = 0;
+  const upd = () => {
+    const dx = lastX - x0 + (tl.scrollLeft - sc0); [el, ot].forEach(x => { if (x) x.style.transform = 'translateX(' + dx + 'px)'; });
+    const tf = (tl.scrollLeft + lastX - r.left - pad) / TL.pps; let bd = 1e9;
+    for (let q = 0; q < S.length; q++) { const d = Math.abs(S[q] - tf); if (d < bd) { bd = d; k = q; } }
+    mk.style.left = (pad + S[k] * TL.pps) + 'px'; mk.hidden = k === i || k === i + 1;
+  };
+  const auto = () => { const edge = 60; let v = 0; if (lastX < r.left + edge) v = -(r.left + edge - lastX) / 3; else if (lastX > r.right - edge) v = (lastX - (r.right - edge)) / 3; if (v) { TL.prog = true; tl.scrollLeft += v; upd(); } raf = requestAnimationFrame(auto); };
+  raf = requestAnimationFrame(auto);
+  return {
+    move: ev => { lastX = ev.clientX; upd(); },
+    end: () => {
+      cancelAnimationFrame(raf); mk.remove();
+      if (k !== i && k !== i + 1) { const j = k > i ? k - 1 : k; const [c] = P.clips.splice(i, 1); P.clips.splice(j, 0, c); commit(); E.t = starts()[j] + 0.001; toast('Clip verschoben'); }
+      SEL = null; renderTL(); requestSeek(E.t); setScroll(E.t * TL.pps); renderPane();
+    }
+  };
+}
+function runDrag(fns) {
+  DR.active = true;
+  const up = () => { removeEventListener('pointermove', fns.move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); DR.active = false; fns.end(); setTimeout(() => { DR.moved = false; }, 0); };
+  addEventListener('pointermove', fns.move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+}
+tli.addEventListener('pointerdown', e => {
+  const h = e.target.closest('.hd'), auOn = e.target.closest('.au.on'); const x0 = e.clientX, y0 = e.clientY; DR.moved = false;
+  if (h && h.closest('.clip')) { e.preventDefault(); e.stopPropagation(); runDrag(clipTrimFns(h, x0)); return; }
+  if (h || auOn) { const el = auOn || h.closest('.au'); const it = P.audio.find(a => a.id === el.dataset.a); if (!it) return; e.preventDefault(); e.stopPropagation(); runDrag(audioDragFns(it, h ? h.dataset.h : null, x0, el)); return; }
+  // Gedrückt halten (Touch) bzw. Ziehen (Maus): Clip oder Ton frei verschieben
+  const cl = e.target.closest('.clip, .ot'), au = e.target.closest('.au'); if (!cl && !au) return;
+  const mouse = e.pointerType === 'mouse'; let lpT = 0, started = false, fns = null, curX = x0;
+  const begin = () => {
+    started = true; DR.moved = true; DR.active = true; if (navigator.vibrate) navigator.vibrate(15); if (E.playing) pause();
+    if (au) { const it = P.audio.find(a => a.id === au.dataset.a); if (!it) { stop(); return; } SEL = { type: 'audio', id: it.id }; au.classList.add('on'); fns = audioDragFns(it, null, curX, au); }
+    else fns = clipMoveFns(+cl.dataset.i, curX);
+  };
+  const mv = ev => { curX = ev.clientX; if (!started) { if (Math.hypot(ev.clientX - x0, ev.clientY - y0) > 8) { if (mouse) begin(); else stop(); } return; } if (fns) fns.move(ev); };
+  const up = () => { const s = started; stop(); if (s && fns) fns.end(); };
+  const stop = () => { clearTimeout(lpT); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); DR.active = false; setTimeout(() => { DR.moved = false; }, 0); };
+  if (!mouse) lpT = setTimeout(begin, 380);
+  addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
 });
+
+// ---------- Wellenformen ----------
+const WAVE = new Map(); const WRATE = 50; const waveQ = []; let waveBusy = false;
+function wantWave(m) { if (!m || !m.file || WAVE.has(m.key) || m.state === 'bad') return; WAVE.set(m.key, 'busy'); waveQ.push(m); pumpWave(); }
+async function pumpWave() {
+  if (waveBusy) return; waveBusy = true; await idbReady;
+  while (waveQ.length) {
+    const m = waveQ.shift(); let w = await idbGet('wave', m.key);
+    if (!w) { try { w = await computeWave(m); } catch (e) { w = null; } if (w) idbPut('wave', m.key, w); }
+    WAVE.set(m.key, w || 'none');
+    tli.querySelectorAll('canvas[data-wk="' + CSS.escape(m.key) + '"]').forEach(drawWave);
+  }
+  waveBusy = false;
+}
+function drawWave(cv) {
+  const w = WAVE.get(cv.dataset.wk); const box = cv.parentElement; const W = Math.min(4096, Math.round(box.clientWidth * (devicePixelRatio || 1))), H = Math.round(box.clientHeight * (devicePixelRatio || 1));
+  if (!W || !H) return; cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+  if (!w || typeof w !== 'object') return;
+  const pk = w.peaks, t0 = +cv.dataset.t0, t1 = +cv.dataset.t1, mid = H / 2;
+  g.fillStyle = box.classList.contains('ot') ? 'rgba(150,185,255,.85)' : 'rgba(255,255,255,.45)';
+  for (let x = 0; x < W; x++) {
+    const a = Math.floor((t0 + (t1 - t0) * x / W) * WRATE), b = Math.max(a + 1, Math.floor((t0 + (t1 - t0) * (x + 1) / W) * WRATE)); let mx = 0;
+    for (let q = a; q < b && q < pk.length; q++) if (pk[q] > mx) mx = pk[q];
+    const hh = Math.sqrt(mx / 255) * (H * 0.46); if (hh > 0.3) g.fillRect(x, mid - hh, 1, hh * 2);
+  }
+}
+function peaksInto(buf, out, startBucket) {
+  const sr = buf.sampleRate, per = sr / WRATE, chs = []; for (let c = 0; c < buf.numberOfChannels; c++) chs.push(buf.getChannelData(c));
+  const n = Math.ceil(buf.length / per);
+  for (let b = 0; b < n; b++) { let mx = 0; const s = Math.floor(b * per), e = Math.min(buf.length, Math.floor((b + 1) * per)); for (const d of chs) for (let i = s; i < e; i += 2) { const v = d[i] < 0 ? -d[i] : d[i]; if (v > mx) mx = v; } const k = startBucket + b; if (k < out.length) out[k] = Math.min(255, mx * 255); }
+}
+const decodeLow = ab => new OfflineAudioContext(1, 1, 8000).decodeAudioData(ab);
+async function computeWave(m) {
+  const dur = m.dur || 0;
+  if (m.kind === 'video' && /\.(mp4|mov|m4v)$/i.test(m.name)) { const r = await waveMp4(m.file, dur); if (r) return r; }
+  if (m.file.size > 150e6) return null;
+  const buf = await decodeLow(await m.file.arrayBuffer());
+  const out = new Uint8Array(Math.ceil(buf.duration * WRATE) + 1); peaksInto(buf, out, 0); return { peaks: out };
+}
+// AAC-Ton direkt aus der MP4 lesen (nur die Tonspur, ohne die ganze Videodatei zu laden)
+async function waveMp4(file, dur) {
+  const rd = async (o, l) => new DataView(await file.slice(o, o + l).arrayBuffer());
+  const str = (dv, p) => String.fromCharCode(dv.getUint8(p), dv.getUint8(p + 1), dv.getUint8(p + 2), dv.getUint8(p + 3));
+  let off = 0, moov = null;
+  while (off + 8 <= file.size) { const h = await rd(off, 16); let sz = h.getUint32(0), hl = 8; const t = str(h, 4); if (sz === 1) { sz = Number(h.getBigUint64(8)); hl = 16; } else if (sz === 0) sz = file.size - off; if (sz < 8) return null; if (t === 'moov') { moov = await rd(off + hl, sz - hl); break; } off += sz; }
+  if (!moov) return null;
+  const kids = (s, e) => { const a = []; let p = s; while (p + 8 <= e) { let sz = moov.getUint32(p), hl = 8; if (sz === 1) { sz = Number(moov.getBigUint64(p + 8)); hl = 16; } else if (sz === 0) sz = e - p; if (sz < hl) break; a.push({ t: str(moov, p + 4), s: p + hl, e: p + sz }); p += sz; } return a; };
+  const find = (b, path) => { let cur = b; for (const n of path) { cur = kids(cur.s, cur.e).find(x => x.t === n); if (!cur) return null; } return cur; };
+  const root = { s: 0, e: moov.byteLength };
+  for (const trak of kids(0, moov.byteLength).filter(b => b.t === 'trak')) {
+    const hd = find(trak, ['mdia', 'hdlr']); if (!hd || str(moov, hd.s + 8) !== 'soun') continue;
+    const stbl = find(trak, ['mdia', 'minf', 'stbl']); if (!stbl) continue;
+    const stsd = find(stbl, ['stsd']); if (!stsd) continue;
+    const ent = stsd.s + 8; if (str(moov, ent + 4) !== 'mp4a') continue;
+    let ep = -1; for (let p = ent + 8; p < Math.min(stsd.e - 4, ent + 400); p++) if (str(moov, p) === 'esds') { ep = p + 4; break; } if (ep < 0) continue;
+    let q = ep + 4; const rdLen = () => { let n = 0; for (let k = 0; k < 4; k++) { const b = moov.getUint8(q++); n = (n << 7) | (b & 0x7f); if (!(b & 0x80)) break; } return n; };
+    if (moov.getUint8(q) === 0x03) { q++; rdLen(); q += 2; const fl = moov.getUint8(q++); if (fl & 0x80) q += 2; if (fl & 0x40) q += 1 + moov.getUint8(q); if (fl & 0x20) q += 2; }
+    if (moov.getUint8(q) !== 0x04) continue; q++; rdLen(); const oti = moov.getUint8(q); q += 13; if (oti !== 0x40 && oti !== 0x67) continue;
+    if (moov.getUint8(q) !== 0x05) continue; q++; rdLen(); const b0 = moov.getUint8(q), b1 = moov.getUint8(q + 1);
+    let aot = b0 >> 3; const sfi = ((b0 & 7) << 1) | (b1 >> 7), ch = (b1 >> 3) & 15; if (sfi > 12 || !ch) continue; if (aot < 1 || aot > 4) aot = 2;
+    const SR = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000, 7350][sfi];
+    const stsz = find(stbl, ['stsz']); let fixed = moov.getUint32(stsz.s + 4); const cnt = moov.getUint32(stsz.s + 8); const size = i => fixed || moov.getUint32(stsz.s + 12 + i * 4);
+    const co = find(stbl, ['stco']) || find(stbl, ['co64']); const c64 = !find(stbl, ['stco']); const nch = moov.getUint32(co.s + 4); const coff = i => c64 ? Number(moov.getBigUint64(co.s + 8 + i * 8)) : moov.getUint32(co.s + 8 + i * 4);
+    const sc = find(stbl, ['stsc']); const nsc = moov.getUint32(sc.s + 4); const runs = []; for (let i = 0; i < nsc; i++) runs.push([moov.getUint32(sc.s + 8 + i * 12), moov.getUint32(sc.s + 12 + i * 12)]);
+    const out = new Uint8Array(Math.ceil((cnt * 1024 / SR) * WRATE) + 2);
+    let si = 0, ri = 0, parts = [], pLen = 0, pStart = 0, pFrames = 0;
+    const flush = async () => { if (!pFrames) return; const all = new Uint8Array(pLen); let o = 0; for (const x of parts) { all.set(x, o); o += x.length; } try { const buf = await decodeLow(all.buffer); peaksInto(buf, out, Math.round(pStart * 1024 / SR * WRATE)); } catch (e) {} parts = []; pLen = 0; pFrames = 0; };
+    for (let c = 0; c < nch && si < cnt; c++) {
+      while (ri + 1 < runs.length && runs[ri + 1][0] <= c + 1) ri++;
+      const spc = runs[ri][1]; let tot = 0; for (let k = 0; k < spc && si + k < cnt; k++) tot += size(si + k);
+      const data = new Uint8Array(await file.slice(coff(c), coff(c) + tot).arrayBuffer()); let p = 0;
+      for (let k = 0; k < spc && si < cnt; k++, si++) {
+        const len = size(si), fl = len + 7; const fr = new Uint8Array(fl);
+        fr[0] = 0xFF; fr[1] = 0xF1; fr[2] = ((aot - 1) << 6) | (sfi << 2) | (ch >> 2); fr[3] = ((ch & 3) << 6) | (fl >> 11); fr[4] = (fl >> 3) & 0xFF; fr[5] = ((fl & 7) << 5) | 0x1F; fr[6] = 0xFC;
+        fr.set(data.subarray(p, p + len), 7); p += len;
+        if (!pFrames) pStart = si; parts.push(fr); pLen += fl; pFrames++;
+        if (pFrames >= 1200) await flush();
+      }
+    }
+    await flush();
+    return { peaks: out };
+  }
+  return null;
+}
 new ResizeObserver(() => { renderTL(); fitCanvas(); }).observe(tl);
 
 // Werkzeuge
@@ -950,5 +1084,5 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && E.e
   if (P.clips.length) switchView('cut');
 })();
 window.VL_SAFE_RELOAD = () => !E.exporting && ![...M.values()].some(m => !m.ai && m.file);
-window.VL = { P: () => P, E, M, addFiles, switchView, requestSeek, play, pause, total, render, showTab, startExport };
+window.VL = { waveMp4, P: () => P, E, M, addFiles, switchView, requestSeek, play, pause, total, render, showTab, startExport };
 }
