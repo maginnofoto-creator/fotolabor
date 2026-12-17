@@ -163,7 +163,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
         </ol>
         <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
       </div>
-      <p class="ver">Fotolabor, Version vom 18.12.2026, 00:30</p>
+      <p class="ver">Fotolabor, Version 1.4 vom 18.12.2026</p>
     </div>
   </div>
   <div id="selbar" hidden><span id="selcount"></span><button class="btn" id="sel-all">Alle</button><button class="btn" id="sel-none">Keine</button><button class="btn pri" id="sel-apply">Bearbeitung übertragen …</button><button class="btn" id="sel-del"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Entfernen</button><button class="btn" id="sel-undo" hidden>Rückgängig</button><button class="btn" id="sel-done">Fertig</button></div>
@@ -310,7 +310,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 {
 'use strict';
 const $ = s => document.querySelector(s);
-const APPVER = '18.12.2026, 00:30';
+const APPVER = '1.4 vom 18.12.2026';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
@@ -1189,7 +1189,7 @@ function buildPanel() {
     h = '<div class="sec">Bewertung</div><div class="stars" id="stars">' + [1, 2, 3, 4, 5].map(i => '<button data-r="' + i + '"' + (i <= r ? ' class="on"' : '') + ' aria-label="' + i + ' Sterne">' + starSvg + '</button>').join('') + '</div>' +
       tog('fav', 'Favorit', fav) +
       '<div class="sec">Foto</div><div class="kv">' + rows.map(([a, b]) => '<span>' + a + '</span><b style="font-weight:500">' + esc(b || '') + '</b>').join('') + '</div>' +
-      '<p class="note" style="margin-top:16px">Bearbeitungen werden auf diesem Tablet im Browser gespeichert und beim nächsten Öffnen desselben Fotos wieder geladen. Die Originaldatei bleibt unverändert.</p><p class="ver">Fotolabor, Version vom ' + APPVER + '</p>';
+      '<p class="note" style="margin-top:16px">Bearbeitungen werden auf diesem Tablet im Browser gespeichert und beim nächsten Öffnen desselben Fotos wieder geladen. Die Originaldatei bleibt unverändert.</p><p class="ver">Fotolabor, Version ' + APPVER + '</p>';
   }
   b.innerHTML = h;
   if (tab === 'looks') paintLookThumbs();
