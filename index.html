@@ -163,7 +163,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
         </ol>
         <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
       </div>
-      <p class="ver">Fotolabor, Version vom 18.12.2026, 00:40</p>
+      <p class="ver">Fotolabor, Version vom 18.12.2026, 00:30</p>
     </div>
   </div>
   <div id="selbar" hidden><span id="selcount"></span><button class="btn" id="sel-all">Alle</button><button class="btn" id="sel-none">Keine</button><button class="btn pri" id="sel-apply">Bearbeitung übertragen …</button><button class="btn" id="sel-del"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Entfernen</button><button class="btn" id="sel-undo" hidden>Rückgängig</button><button class="btn" id="sel-done">Fertig</button></div>
@@ -310,7 +310,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 {
 'use strict';
 const $ = s => document.querySelector(s);
-const APPVER = '18.12.2026, 00:40';
+const APPVER = '18.12.2026, 00:30';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
@@ -598,16 +598,8 @@ async function pickFolder() {
 function onInput(e) { const fl = [...e.target.files]; e.target.value = ''; if (!fl.length) return; const n = addItems(filesToItems(fl)); toast(n ? n + ' Fotos geladen' : 'Keine Fotos gefunden (unterstützt: JPEG, PNG, WebP, HEIC, RAW)'); }
 ['#in-dir', '#in-files', '#in-gal'].forEach(s => $(s).addEventListener('change', onInput));
 $('#o-folder').onclick = $('#b-more-folder').onclick = pickFolder;
-$('#o-files').onclick = $('#b-more-files').onclick = async () => {
-  if (canPickDir && window.showOpenFilePicker) {
-    try {
-      const hs = await window.showOpenFilePicker({ multiple: true, id: 'fotos' });
-      const out = []; for (const h of hs) { if (!isPhoto(h.name)) continue; const f = await h.getFile(); out.push({ name: f.name, path: f.name, size: f.size, mtime: f.lastModified, file: f, handle: h }); }
-      const n = addItems(out); toast(n ? n + ' Fotos geladen' : 'Keine Fotos gefunden (unterstützt: JPEG, PNG, WebP, HEIC, RAW)'); return;
-    } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  $('#in-files').click();
-};
+// Einzelne Dateien bewusst über das normale Dateifeld: nur so bietet Android auch Apps wie CX Datei-Explorer an
+$('#o-files').onclick = $('#b-more-files').onclick = () => $('#in-files').click();
 $('#o-gal').onclick = () => $('#in-gal').click();
 $('#b-clear').onclick = () => { removeItems(() => true); L.folder = ''; render(); };
 (async () => {
