@@ -163,7 +163,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
         </ol>
         <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
       </div>
-      <p class="ver">Fotolabor, Version 1.4 vom 18.12.2026</p>
+      <p class="ver">Fotolabor, Version 1.5 vom 18.12.2026</p>
     </div>
   </div>
   <div id="selbar" hidden><span id="selcount"></span><button class="btn" id="sel-all">Alle</button><button class="btn" id="sel-none">Keine</button><button class="btn pri" id="sel-apply">Bearbeitung übertragen …</button><button class="btn" id="sel-del"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Entfernen</button><button class="btn" id="sel-undo" hidden>Rückgängig</button><button class="btn" id="sel-done">Fertig</button></div>
@@ -310,7 +310,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 {
 'use strict';
 const $ = s => document.querySelector(s);
-const APPVER = '1.4 vom 18.12.2026';
+const APPVER = '1.5 vom 18.12.2026';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
@@ -343,6 +343,7 @@ function parseExif(u) {
   if (t < 0) { // Exif-Block irgendwo im Kopf (z. B. Fuji RAF)
     for (let i = 0; i < Math.min(u.length - 8, 400000); i++) if (u[i] === 0x45 && u[i + 1] === 0x78 && u[i + 2] === 0x69 && u[i + 3] === 0x66 && u[i + 4] === 0 && u[i + 5] === 0 && (u[i + 6] === 0x49 || u[i + 6] === 0x4D)) { t = i + 6; break; }
   }
+  if (t < 0) { for (let i = 0; i < Math.min(u.length - 8, 400000); i++) if (u[i] === 0x43 && u[i + 1] === 0x4D && u[i + 2] === 0x54 && u[i + 3] === 0x31 && (u[i + 4] === 0x49 || u[i + 4] === 0x4D) && u[i + 5] === u[i + 4]) { t = i + 4; break; } }
   if (t < 0) return {};
   const le = u[t] === 0x49, n = u.length;
   const r16 = o => o + 1 < n ? (le ? u[o] | (u[o + 1] << 8) : (u[o] << 8) | u[o + 1]) : 0;
@@ -406,9 +407,38 @@ function findJpegs(u) {
 async function decodeBest(u, minSide) {
   for (const c of findJpegs(u)) {
     if (Math.max(c.w, c.h) < minSide) break;
-    try { return await createImageBitmap(new Blob([u.subarray(c.s, c.e)], { type: 'image/jpeg' })); } catch (e) {}
+    const b = await decodeJpeg(new Blob([u.subarray(c.s, c.e)], { type: 'image/jpeg' })); if (b) return b;
   }
   return null;
+}
+async function decodeJpeg(blob) {
+  try { return await createImageBitmap(blob, { imageOrientation: 'none' }); } catch (e) {}
+  try { return await createImageBitmap(blob); } catch (e) { return null; }
+}
+// Vorschau-JPEGs in TIFF-basierten RAWs (CR2, NEF, ARW, DNG, ORF, RW2, PEF …) direkt über die Verzeichnisse finden
+function tiffJpegs(u) {
+  const le = u[0] === 0x49; if (!(u[0] === u[1] && (u[0] === 0x49 || u[0] === 0x4D))) return [];
+  const n = u.length, r16 = o => o + 1 < n ? (le ? u[o] | (u[o + 1] << 8) : (u[o] << 8) | u[o + 1]) : 0;
+  const r32 = o => o + 3 < n ? (le ? (u[o] | (u[o + 1] << 8) | (u[o + 2] << 16)) + u[o + 3] * 16777216 : u[o] * 16777216 + ((u[o + 1] << 16) | (u[o + 2] << 8) | u[o + 3])) : 0;
+  const out = [], seen = new Set();
+  const walk = (off, depth) => {
+    for (let guard = 0; off && off + 2 < n && guard < 8 && !seen.has(off) && depth < 4; guard++) {
+      seen.add(off); const cnt = r16(off); if (cnt > 400 || off + 2 + cnt * 12 > n) return;
+      let jo = 0, jl = 0, so = 0, sl = 0, sc = 0, comp = 0; const subs = [];
+      for (let i = 0; i < cnt; i++) {
+        const e = off + 2 + i * 12, tag = r16(e), type = r16(e + 2), c = r32(e + 4), v = type === 3 && c === 1 ? r16(e + 8) : r32(e + 8);
+        if (tag === 0x0201) jo = v; else if (tag === 0x0202) jl = v; else if (tag === 0x0103) comp = v;
+        else if (tag === 0x0111) { so = c === 1 ? v : 0; sc = c; } else if (tag === 0x0117) sl = c === 1 ? v : 0;
+        else if (tag === 0x014A) { if (c === 1) subs.push(v); else for (let k = 0; k < Math.min(c, 8); k++) subs.push(r32(v + k * 4)); }
+      }
+      if (jo && jl > 2000) out.push({ off: jo, len: jl });
+      if (comp === 6 && sc === 1 && so && sl > 2000) out.push({ off: so, len: sl });
+      for (const sb of subs) walk(sb, depth + 1);
+      off = r32(off + 2 + cnt * 12);
+    }
+  };
+  walk(r32(4), 0);
+  return out;
 }
 
 // Ausrichtung anwenden und skalieren
@@ -538,7 +568,7 @@ function progress() {
 }
 async function makeThumb(it) {
   await idbReady;
-  const c = await idbGet('thumbs', it.key);
+  const c = await idbGet('thumbs', 't2|' + it.key);
   if (c && c.blob) { it.thumb = URL.createObjectURL(c.blob); it.exif = c.exif || {}; return; }
   const f = await getFile(it), e = ext(it.name);
   const head = new Uint8Array(await f.slice(0, 262144).arrayBuffer());
@@ -546,6 +576,12 @@ async function makeThumb(it) {
   let bmp = await decodeBest(head, 300), baked = false;
   if (!bmp && native(e) && !it.raw) {
     try { bmp = await createImageBitmap(f, { resizeWidth: 420, resizeQuality: 'medium' }); baked = true; } catch (er) { try { bmp = await createImageBitmap(f); baked = true; } catch (er2) {} }
+  }
+  if (!bmp && (it.raw || e === 'tif' || e === 'tiff')) {
+    const small = await decodeBest(head, 100);   // erst die kleine Miniatur zeigen, dann die große Vorschau holen
+    if (small) { const q = orient(small, ex.ori, 420); small.close && small.close(); const bl = await new Promise(r => q.toBlob(r, 'image/jpeg', .8)); if (it.thumb) URL.revokeObjectURL(it.thumb); it.thumb = URL.createObjectURL(bl); paintTile(it); }
+    const cands = tiffJpegs(head).filter(c => c.len > 40000 && c.off + c.len <= f.size).sort((a, b) => a.len - b.len);
+    for (const c of cands) { if (bmp) break; if (c.len > 12 * 1048576) continue; bmp = await decodeJpeg(f.slice(c.off, c.off + c.len, 'image/jpeg')); if (bmp && Math.max(bmp.width, bmp.height) < 300) { bmp.close && bmp.close(); bmp = null; } }
   }
   if (!bmp && (it.raw || e === 'tif' || e === 'tiff')) {
     const mid = new Uint8Array(await f.slice(0, 6 * 1048576).arrayBuffer());
@@ -557,8 +593,8 @@ async function makeThumb(it) {
   if (!bmp) { it.tstate = 3; return; }
   const cv = orient(bmp, baked ? 1 : ex.ori, 420); bmp.close && bmp.close();
   const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .82));
-  it.thumb = URL.createObjectURL(blob);
-  idbPut('thumbs', it.key, { blob, exif: ex });
+  if (it.thumb) URL.revokeObjectURL(it.thumb); it.thumb = URL.createObjectURL(blob);
+  idbPut('thumbs', 't2|' + it.key, { blob, exif: ex });
 }
 
 function showPermBar() { $('#perm').hidden = false; }
@@ -645,7 +681,7 @@ async function makeEThumb(it) {
   if (!st) { if (it.ethumb) URL.revokeObjectURL(it.ethumb); it.ethumb = null; paintTile(it); return; }
   if (it.ethumb && !it.eStale) return;
   const img = new Image(); img.src = it.thumb; await img.decode();
-  const s = Object.assign(clone(DEF), st); s.masks = s.masks.filter(m => m.type !== 'brush'); s.liq = [];
+  const s = Object.assign(clone(DEF), st); s.masks = s.masks.filter(m => m.type !== 'brush'); s.liq = []; s.hp = [];
   const W = img.naturalWidth, H = img.naturalHeight;
   const b1 = document.createElement('canvas'); b1.width = Math.max(4, Math.round(W * 96 / Math.max(W, H))); b1.height = Math.max(4, Math.round(H * 96 / Math.max(W, H)));
   const bx = b1.getContext('2d'); bx.filter = 'blur(1.5px)'; bx.drawImage(img, 0, 0, b1.width, b1.height);
@@ -687,7 +723,7 @@ const BGROUPS = [
   ['detail', 'Details', 'Schärfen und Rauschreduzierung', ['sharp', 'nrl', 'nrc'], true],
   ['geo', 'Zuschnitt und Perspektive', 'Ausschnitt, Drehen, Begradigen, Perspektive', ['crop', 'rot', 'flip', 'ang', 'pv', 'ph'], false],
   ['masks', 'Lokale Masken', 'Pinsel, Verlauf, Radial', ['masks'], false, 1],
-  ['spots', 'Retusche-Punkte', 'Entfernte Pickel und Flecken', ['spots'], false, 1],
+  ['spots', 'Retusche', 'Entfernte Pickel, Flecken und reparierte Flächen', ['spots', 'hp'], false, 1],
   ['liq', 'Verformen', 'Geschobene oder zusammengezogene Bereiche', ['liq'], false, 1],
 ];
 let bSrc = null;
@@ -699,7 +735,7 @@ function openBatch() {
   bSrc = Object.assign(clone(DEF), src);
   $('#db-img').src = cur.ethumb || cur.thumb || ''; $('#db-name').textContent = cur.name;
   $('#db-n').textContent = targets.length === 1 ? '1 Foto' : targets.length + ' Fotos';
-  const has = g => g[0] === 'masks' ? bSrc.masks.length : g[0] === 'spots' ? bSrc.spots.length : g[0] === 'liq' ? bSrc.liq.length : g[0] === 'geo' ? (bSrc.rot || bSrc.flip || bSrc.ang || bSrc.pv || bSrc.ph || bSrc.crop.w < 1 || bSrc.crop.h < 1) : true;
+  const has = g => g[0] === 'masks' ? bSrc.masks.length : g[0] === 'spots' ? bSrc.spots.length + bSrc.hp.length : g[0] === 'liq' ? bSrc.liq.length : g[0] === 'geo' ? (bSrc.rot || bSrc.flip || bSrc.ang || bSrc.pv || bSrc.ph || bSrc.crop.w < 1 || bSrc.crop.h < 1) : true;
   const gs = BGROUPS.filter(has);
   $('#db-grp').innerHTML = gs.map(g => '<label><input type="checkbox" data-g="' + g[0] + '"' + (g[4] ? ' checked' : '') + '><span>' + esc(g[1]) + '<small>' + esc(g[2]) + '</small></span></label>').join('');
   $('#db-warn').hidden = !gs.some(g => g[5]);
@@ -757,7 +793,7 @@ uniform sampler2D uImg,uBlur,uM0,uM1,uM2,uM3; uniform vec2 uTex,uBTex,uOut; unif
 uniform float uNeutral,uExp,uCon,uHi,uSh,uWh,uBl,uTemp,uTint,uVib,uSat,uClar,uDehaze,uSharp,uVig,uGrain,uGrainSc,uFade,uBW,uSeed,uHslOn,uBal,uNRL,uNRC,uAsp,uShowM,uNS;
 uniform float uHH[8],uHS[8],uHL[8]; uniform vec3 uSpS,uSpH;
 uniform vec4 uMT[4],uMA[4],uJ1[4],uJ2[4],uJ3[4],uSP[40],uSO[40];
-uniform sampler2D uLq; uniform vec2 uLqS; uniform float uLqOn;
+uniform sampler2D uLq,uHM; uniform vec2 uLqS; uniform float uLqOn,uHOn; uniform vec4 uHO[16];
 vec2 lqAt(vec2 uv){vec4 t=texture2D(uLq,uv); return vec2(t.r*65280.+t.g*255.,t.b*65280.+t.a*255.)/131070.-.25;}
 vec2 lq(vec2 s){vec2 f=s*uLqS-.5; vec2 i=floor(f); vec2 r=f-i; vec2 c0=(i+.5)/uLqS, ex=vec2(1./uLqS.x,0.), ey=vec2(0.,1./uLqS.y); return mix(mix(lqAt(c0),lqAt(c0+ex),r.x),mix(lqAt(c0+ey),lqAt(c0+ex+ey),r.x),r.y);}
 const vec3 LW=vec3(.2126,.7152,.0722);
@@ -800,6 +836,8 @@ void main(){
   for(int i=0;i<40;i++){if(float(i)>=uNS)break; vec4 q=uSP[i]; float r=length((s-q.xy)*vec2(uAsp,1.))/q.z;
     if(r<1.){float w=1.-smoothstep(.5,1.,r); if(w>hw){vec2 so=s+uSO[i].xy; vec3 l1=texture2D(uBlur,s).rgb, l2=texture2D(uBlur,so).rgb; hc=texture2D(uImg,so).rgb*clamp((l1+.03)/(l2+.03),vec3(.92),vec3(1.08)); hw=w;}}}
   c=mix(c,clamp(hc,0.,1.),hw);
+  if(uHOn>.5){vec4 hm=texture2D(uHM,s); if(hm.a>.004){int idx=int(hm.r*255.+.5)-1; vec2 off=vec2(0.); for(int i=0;i<16;i++){if(i==idx) off=uHO[i].xy;}
+    if(idx>=0){vec2 so=s+off; vec3 l1=texture2D(uBlur,s).rgb, l2=texture2D(uBlur,so).rgb; vec3 h2=texture2D(uImg,so).rgb*clamp((l1+.03)/(l2+.03),vec3(.9),vec3(1.1)); c=mix(c,clamp(h2,0.,1.),smoothstep(.02,.45,hm.a));}}}
   float EXP=uExp+j1.x,CON=uCon+j1.y,HI=uHi+j1.z,SH=uSh+j1.w,TEMP=uTemp+j2.x,TINT=uTint+j2.y,SAT=uSat+j2.z,CLAR=uClar+j2.w;
   vec3 b=(texture2D(uBlur,s+uBTex*vec2(.6,.6)).rgb+texture2D(uBlur,s+uBTex*vec2(-.6,.6)).rgb+texture2D(uBlur,s+uBTex*vec2(.6,-.6)).rgb+texture2D(uBlur,s+uBTex*vec2(-.6,-.6)).rgb)*.25;
   vec3 l=lin(c), bl=lin(b);
@@ -865,7 +903,7 @@ function readFbo(F, w, h) { const px = new Uint8Array(w * h * 4); gl.readPixels(
 // ---------- Einstellungen ----------
 const DEF = { exp: 0, con: 0, hi: 0, sh: 0, wh: 0, bl: 0, temp: 0, tint: 0, vib: 0, sat: 0, clar: 0, dehaze: 0, sharp: 20, vig: 0, grain: 0, fade: 0, bw: 0,
   hh: [0, 0, 0, 0, 0, 0, 0, 0], hs: [0, 0, 0, 0, 0, 0, 0, 0], hl: [0, 0, 0, 0, 0, 0, 0, 0], spSH: 210, spSA: 0, spHH: 40, spHA: 0, bal: 0,
-  rot: 0, flip: 0, ang: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, look: '', nrl: 0, nrc: 0, masks: [], spots: [], pv: 0, ph: 0, liq: [] };
+  rot: 0, flip: 0, ang: 0, crop: { x: 0, y: 0, w: 1, h: 1 }, look: '', nrl: 0, nrc: 0, masks: [], spots: [], hp: [], pv: 0, ph: 0, liq: [] };
 const clone = o => JSON.parse(JSON.stringify(o));
 const LOOKS = [
   ['Original', {}],
@@ -886,7 +924,7 @@ const LOOKS = [
   ['S/W weich', { bw: 1, fade: 28, con: -10, grain: 15 }],
 ];
 function applyLook(base, i) {
-  const s = clone(base), keep = { rot: s.rot, flip: s.flip, ang: s.ang, crop: s.crop, sharp: s.sharp, exp: s.exp, wh: s.wh, bl: s.bl, nrl: s.nrl, nrc: s.nrc, masks: s.masks, spots: s.spots, pv: s.pv, ph: s.ph, liq: s.liq };
+  const s = clone(base), keep = { rot: s.rot, flip: s.flip, ang: s.ang, crop: s.crop, sharp: s.sharp, exp: s.exp, wh: s.wh, bl: s.bl, nrl: s.nrl, nrc: s.nrc, masks: s.masks, spots: s.spots, hp: s.hp, pv: s.pv, ph: s.ph, liq: s.liq };
   Object.assign(s, clone(DEF), keep, clone(LOOKS[i][1])); s.look = LOOKS[i][0];
   if (LOOKS[i][1].sharp == null) s.sharp = keep.sharp;
   return s;
@@ -916,6 +954,7 @@ function uniforms(S, o) {
   sp2.forEach((q, i) => { SP.set([q.x, q.y, q.r, 0], i * 4); SO.set([q.dx, q.dy, 0, 0], i * 4); });
   v4('uSP', SP); v4('uSO', SO); f('uNS', sp2.length);
   f('uShowM', o.show && showMask && tab === 'lokal' && selM >= 0 ? selM : -1);
+  const HO = new Float32Array(64); S.hp.slice(0, 16).forEach((h, i) => HO.set([h.dx, h.dy, 0, 0], i * 4)); v4('uHO', HO); f('uHOn', S.hp.length && P.hT ? 1 : 0);
   f('uLqOn', S.liq.length && P.lq && P.lq.tex ? 1 : 0); if (U.uLqS && P.lq) gl.uniform2f(U.uLqS, P.lq.W, P.lq.H);
 }
 // Geometrie: Ausgabe-UV -> Quell-UV
@@ -958,6 +997,7 @@ function drawTo(target, texI, tw, th, S, o) {
   gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, P.blurT); gl.uniform1i(U.uBlur, 1);
   for (let i = 0; i < 4; i++) { gl.activeTexture(gl.TEXTURE2 + i); gl.bindTexture(gl.TEXTURE_2D, (S.masks[i] && S.masks[i].type === 'brush' && P.mT[i]) || P.dummy); if (U['uM' + i]) gl.uniform1i(U['uM' + i], 2 + i); }
   gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, (P.lq && P.lq.tex) || P.dummy); if (U.uLq) gl.uniform1i(U.uLq, 6);
+  if (P.hDirty) uploadHeal(); gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, (S.hp.length && P.hT) || P.dummy); if (U.uHM) gl.uniform1i(U.uHM, 7);
   gl.activeTexture(gl.TEXTURE0);
   gl.uniform2f(U.uTex, 1 / tw, 1 / th); gl.uniform2f(U.uBTex, 1 / P.bw, 1 / P.bh); gl.uniform2f(U.uOut, o.outW, o.outH);
   gl.uniformMatrix3fv(U.uGeo, false, geo(S, P.W, P.H, o.crop));
@@ -969,16 +1009,21 @@ function drawTo(target, texI, tw, th, S, o) {
 // ---------- aktuelles Foto ----------
 let cur = null;
 const P = { W: 0, H: 0, full: null, prevT: null, blurT: null, fullT: null, bw: 1, bh: 1, pw: 1, ph: 1, mT: [], mc: [], MW: 1, MH: 1, dummy: null };
-let selM = -1, showMask = false, selSpot = -1;
-const T = Object.assign({ bsize: 60, bsoft: 60, bflow: 60, erase: false, pen: false, hsize: 40, lsize: 140, lstr: 50, ltool: 'push', grid: false }, ls.get('fl:tool', {}));
+let selM = -1, showMask = false, selSpot = -1, hsel = null;
+const T = Object.assign({ bsize: 60, bsoft: 60, bflow: 60, erase: false, pen: false, hsize: 40, hmode: 'spot', hshow: false, lsize: 140, lstr: 50, ltool: 'push', grid: false }, ls.get('fl:tool', {}));
 let S = clone(DEF), undo = [], redo = [], before = false, cropMode = false, cropDraft = null, aspect = 'frei', clip = null;
 function setCur(it) { cur = it; $('#tab-edit').disabled = !it; }
 
 async function loadFull(it) {
   const f = await getFile(it), e = ext(it.name);
-  if (!it.exif) it.exif = parseExif(new Uint8Array(await f.slice(0, 262144).arrayBuffer()));
+  const head = new Uint8Array(await f.slice(0, 262144).arrayBuffer());
+  it.exif = parseExif(head);
   let bmp = null, baked = false;
   if (!it.raw && native(e)) { try { bmp = await createImageBitmap(f); baked = true; } catch (er) {} }
+  if (!bmp && it.raw) {   // nur die größte eingebettete Vorschau lesen statt der ganzen Datei (schneller über Netzwerk)
+    const cands = tiffJpegs(head).filter(c => c.off + c.len <= f.size).sort((x, y) => y.len - x.len);
+    if (cands.length) { bmp = await decodeJpeg(f.slice(cands[0].off, cands[0].off + cands[0].len, 'image/jpeg')); if (bmp && Math.max(bmp.width, bmp.height) < 1200) { bmp.close && bmp.close(); bmp = null; } if (bmp) it.fromPreview = true; }
+  }
   if (!bmp) { bmp = await decodeBest(new Uint8Array(await f.arrayBuffer()), 0); it.fromPreview = !!bmp && (it.raw || !native(e)); }
   if (!bmp) throw new Error('decode');
   const c = orient(bmp, baked ? 1 : it.exif.ori, MAXT); bmp.close && bmp.close();
@@ -1007,7 +1052,7 @@ async function openPhoto(it) {
   const sm = document.createElement('canvas'); sm.width = 96; sm.height = Math.max(1, Math.round(96 * P.ph / P.pw)); sm.getContext('2d').drawImage(pc, 0, 0, sm.width, sm.height);
   P.small = sm.getContext('2d').getImageData(0, 0, sm.width, sm.height).data;
   const saved = ls.get('fl:s:' + it.key, null);
-  S = Object.assign(clone(DEF), saved || {}); undo = []; redo = []; cropMode = false; cropDraft = null; selM = S.masks.length ? 0 : -1; selSpot = -1; rebuildMasks(); initLiq(); rebuildLiq();
+  S = Object.assign(clone(DEF), saved || {}); undo = []; redo = []; cropMode = false; cropDraft = null; selM = S.masks.length ? 0 : -1; selSpot = -1; hsel = null; if (P.hT) { gl.deleteTexture(P.hT); P.hT = null; } P.hc = null; rebuildMasks(); initLiq(); rebuildLiq(); rebuildHeal();
   resetZoom(); $('#busy').hidden = true; if (tab === 'crop') { cropMode = true; cropDraft = clone(S.crop); preCrop = JSON.stringify(S); }
   showInfo(it); buildPanel(); layout(); requestDraw(); updateStrip(); undoBtns();
   setTimeout(makeLookThumbs, 60);
@@ -1160,12 +1205,16 @@ function buildPanel() {
         '<div class="sec">Anpassungen in „' + esc(m.name) + '“</div>' + MADJ.map(a => mSlider(...a)).join('');
     }
   } else if (tab === 'heal') {
-    const n = S.spots.length;
-    h = '<p class="note">Tippe auf einen Pickel, Fussel oder Sensorfleck. Das Fotolabor sucht automatisch eine passende Stelle daneben und blendet sie weich ein. Der gestrichelte Kreis zeigt, woher kopiert wird: Den kannst du mit dem Finger oder Stift verschieben, ebenso den Punkt selbst.</p>' +
-      tSlider('hsize', 'Größe', 8, 200) +
-      '<p class="note">Zum genauen Arbeiten hineinzoomen. Die Größe ist in Bildschirmpixeln, also bei Vergrößerung entsprechend feiner.</p>' +
-      '<div class="row"><button class="btn" id="h-del"' + (selSpot < 0 ? ' disabled' : '') + '>Ausgewählten Punkt löschen</button><button class="btn" id="h-clear"' + (!n ? ' disabled' : '') + '>Alle entfernen</button></div>' +
-      '<p class="note">' + n + ' von 40 Retuschepunkten verwendet.</p>';
+    const n = S.spots.length, m = S.hp.length;
+    h = '<div class="seg2" id="hmode"><button data-hm="spot"' + (T.hmode !== 'brush' ? ' class="on"' : '') + '>Punkt</button><button data-hm="brush"' + (T.hmode === 'brush' ? ' class="on"' : '') + '>Bereich malen</button></div>' +
+      (T.hmode === 'brush'
+        ? '<p class="note"><b>Bereich malen:</b> Male mit Finger oder Stift über die Stelle, die verschwinden soll, z.&nbsp;B. ein Kabel, einen Fleck oder eine Person am Rand. Beim Loslassen sucht das Fotolabor die passendste Fläche daneben. Die gestrichelte Spur zeigt, woher kopiert wird: Ziehe sie auf eine bessere Stelle, falls nötig.</p>'
+        : '<p class="note"><b>Punkt:</b> Tippe auf einen Pickel, Fussel oder Sensorfleck. Das Fotolabor sucht automatisch eine passende Stelle daneben. Den gestrichelten Kreis kannst du gleich danach auf eine bessere Stelle ziehen.</p>') +
+      tSlider('hsize', T.hmode === 'brush' ? 'Pinselgröße' : 'Größe', 8, 200) +
+      tog('hshow', 'Alle Retuschen anzeigen (zum Nachbessern oder Löschen)', T.hshow) +
+      '<p class="note">Die Markierungen verschwinden nach zwei Sekunden von selbst. Im Export sind sie natürlich nie zu sehen.</p>' +
+      '<div class="row"><button class="btn" id="h-del"' + (!hsel ? ' disabled' : '') + '>Zuletzt gewählte löschen</button><button class="btn" id="h-clear"' + (!(n + m) ? ' disabled' : '') + '>Alle entfernen</button></div>' +
+      '<p class="note">' + n + ' von 40 Punkten und ' + m + ' von 16 Flächen verwendet.</p>';
   } else if (tab === 'liq') {
     const TL = [['push', 'Schieben'], ['pinch', 'Zusammen&shy;ziehen'], ['bloat', 'Aufblähen'], ['rec', 'Zurück&shy;holen']];
     h = '<p class="note">Wie in Photoshop „Verflüssigen“: Mit <b>Schieben</b> drückst du Konturen sanft in Zugrichtung, z.&nbsp;B. einen Oberschenkel oder Bauch etwas nach innen. Am besten mit großem Pinsel und mehreren kurzen Zügen arbeiten. Mit dem Stift steuert der Druck die Stärke.</p>' +
@@ -1217,6 +1266,7 @@ pb.addEventListener('change', e => {
   else if (t.id === 'bw') { const p = JSON.stringify(S); S.bw = t.checked ? 1 : 0; commit(p); requestDraw(); }
   else if (t.id === 'fav') { const m = meta[cur.key] || (meta[cur.key] = {}); m.fav = t.checked; saveMeta(); }
   else if (t.id === 'fgrid') { T.grid = t.checked; ls.set('fl:tool', T); drawOverlay(); }
+  else if (t.id === 'hshow') { T.hshow = t.checked; ls.set('fl:tool', T); drawOverlay(); }
   else if (t.id === 'pen') { T.pen = t.checked; ls.set('fl:tool', T); }
   else if (t.id === 'minv') { const p = JSON.stringify(S); S.masks[selM].inv = t.checked ? 1 : 0; commit(p); requestDraw(); }
   else if (t.id === 'mshow') { showMask = t.checked; requestDraw(); }
@@ -1230,7 +1280,7 @@ pb.addEventListener('click', e => {
   const t = e.target.closest('button'); if (!t) return;
   if (t.dataset.l != null) { const p = JSON.stringify(S); S = applyLook(S, +t.dataset.l); commit(p); requestDraw(); pb.querySelectorAll('.look').forEach(n => n.classList.toggle('on', n === t)); return; }
   if (t.id === 'b-auto') { const p = JSON.stringify(S); auto(); commit(p); buildPanel(); requestDraw(); toast('Automatische Tonwertkorrektur angewendet'); }
-  if (t.id === 'b-reset') { const p = JSON.stringify(S); S = clone(DEF); selM = -1; selSpot = -1; rebuildMasks(); rebuildLiq(); commit(p); buildPanel(); layout(); requestDraw(); }
+  if (t.id === 'b-reset') { const p = JSON.stringify(S); S = clone(DEF); selM = -1; selSpot = -1; hsel = null; rebuildMasks(); rebuildLiq(); rebuildHeal(); commit(p); buildPanel(); layout(); requestDraw(); }
   if (t.dataset.m) { hslMode = t.dataset.m; buildPanel(); }
   if (t.dataset.a) { aspect = t.dataset.a; pb.querySelectorAll('#asp button').forEach(b => b.classList.toggle('on', b === t)); fitAspect(); drawOverlay(); }
   if (t.id === 'r-l' || t.id === 'r-r') { const p = JSON.stringify(S); S.rot = (S.rot + (t.id === 'r-r' ? 1 : 3)) % 4; cropDraft = { x: cropDraft.y, y: cropDraft.x, w: cropDraft.h, h: cropDraft.w }; if (t.id === 'r-r') cropDraft.x = 1 - cropDraft.x - cropDraft.w; else cropDraft.y = 1 - cropDraft.y - cropDraft.h; if (aspect !== 'frei') fitAspect(); commit(p); layout(); requestDraw(); }
@@ -1248,10 +1298,11 @@ pb.addEventListener('click', e => {
   if (t.dataset.sel != null) { selM = +t.dataset.sel; buildPanel(); requestDraw(); }
   if (t.dataset.del != null) { const p = JSON.stringify(S); S.masks.splice(+t.dataset.del, 1); selM = Math.min(selM, S.masks.length - 1); commit(p); rebuildMasks(); buildPanel(); requestDraw(); }
   if (t.dataset.bm != null) { T.erase = t.dataset.bm === '1'; ls.set('fl:tool', T); pb.querySelectorAll('#bmode button').forEach(b => b.classList.toggle('on', b === t)); }
-  if (t.id === 'h-del' && selSpot >= 0) { const p = JSON.stringify(S); S.spots.splice(selSpot, 1); selSpot = -1; commit(p); buildPanel(); requestDraw(); }
+  if (t.id === 'h-del' && hsel) { const p = JSON.stringify(S); if (hsel.t === 's') S.spots.splice(hsel.i, 1); else { S.hp.splice(hsel.i, 1); rebuildHeal(); } hsel = null; commit(p); buildPanel(); requestDraw(); drawOverlay(); }
+  if (t.dataset.hm) { T.hmode = t.dataset.hm; ls.set('fl:tool', T); buildPanel(); }
   if (t.dataset.lt) { T.ltool = t.dataset.lt; ls.set('fl:tool', T); pb.querySelectorAll('#ltool button').forEach(b => b.classList.toggle('on', b === t)); }
   if (t.id === 'l-clear') { const p = JSON.stringify(S); S.liq = []; rebuildLiq(); commit(p); buildPanel(); requestDraw(); }
-  if (t.id === 'h-clear') { const p = JSON.stringify(S); S.spots = []; selSpot = -1; commit(p); buildPanel(); requestDraw(); }
+  if (t.id === 'h-clear') { const p = JSON.stringify(S); S.spots = []; S.hp = []; hsel = null; rebuildHeal(); commit(p); buildPanel(); requestDraw(); drawOverlay(); }
 });
 
 // Rückgängig / speichern
@@ -1267,10 +1318,10 @@ function persist() {
   saveT = setTimeout(saveFn = () => { saveFn = null; if (!it) return; const def = JSON.stringify(Object.assign({}, st, { look: '' })) === JSON.stringify(Object.assign({}, DEF, { look: '' })); if (def) ls.del('fl:s:' + it.key); else ls.set('fl:s:' + it.key, st); if (def) { if (it.ethumb) URL.revokeObjectURL(it.ethumb); it.ethumb = null; paintTile(it); } else wantE(it, true); updateStrip(it); const tl = tileOf(it); if (tl) { const bd = tl.querySelector('.badges'); const has = !def; let e = bd.querySelector('.ed'); if (has && !e) bd.insertAdjacentHTML('beforeend', '<span class="bdg ed">bearbeitet</span>'); if (!has && e) e.remove(); } }, 250);
 }
 function undoBtns() { $('#b-undo').disabled = !undo.length; $('#b-redo').disabled = !redo.length; }
-function doUndo(r) { const from = r ? redo : undo, to = r ? undo : redo; if (!from.length) return; to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); if (cropMode) cropDraft = clone(S.crop); selM = Math.min(selM, S.masks.length - 1); if (selM < 0 && S.masks.length) selM = 0; selSpot = -1; rebuildMasks(); rebuildLiq(); undoBtns(); persist(); buildPanel(); layout(); requestDraw(); }
+function doUndo(r) { const from = r ? redo : undo, to = r ? undo : redo; if (!from.length) return; to.push(JSON.stringify(S)); S = JSON.parse(from.pop()); if (cropMode) cropDraft = clone(S.crop); selM = Math.min(selM, S.masks.length - 1); if (selM < 0 && S.masks.length) selM = 0; selSpot = -1; hsel = null; rebuildMasks(); rebuildLiq(); rebuildHeal(); undoBtns(); persist(); buildPanel(); layout(); requestDraw(); }
 $('#b-undo').onclick = () => doUndo(false); $('#b-redo').onclick = () => doUndo(true);
 let clipS = null;
-$('#b-copy').onclick = () => { clipS = clone(S); delete clipS.crop; delete clipS.rot; delete clipS.flip; delete clipS.ang; delete clipS.masks; delete clipS.spots; delete clipS.liq; delete clipS.pv; delete clipS.ph; $('#b-paste').disabled = false; toast('Einstellungen kopiert (ohne Zuschnitt, Masken und Retusche). Jetzt ein anderes Foto öffnen und einfügen.'); };
+$('#b-copy').onclick = () => { clipS = clone(S); delete clipS.crop; delete clipS.rot; delete clipS.flip; delete clipS.ang; delete clipS.masks; delete clipS.spots; delete clipS.hp; delete clipS.liq; delete clipS.pv; delete clipS.ph; $('#b-paste').disabled = false; toast('Einstellungen kopiert (ohne Zuschnitt, Masken und Retusche). Jetzt ein anderes Foto öffnen und einfügen.'); };
 $('#b-paste').onclick = () => { if (!clipS) return; const p = JSON.stringify(S); Object.assign(S, clone(clipS)); commit(p); buildPanel(); requestDraw(); toast('Einstellungen eingefügt'); };
 const bb = $('#b-before');
 const setBefore = v => { before = v; $('#bflag').hidden = !v; bb.classList.toggle('on', v); requestDraw(); };
@@ -1444,18 +1495,96 @@ function gradMove(e) {
   m.g = g; lowRes(); requestDraw();
 }
 function gradUp(e) { const m = S.masks[selM]; if (gdrag.id === 'new' && Math.hypot(e.clientX - gdrag.sx, e.clientY - gdrag.sy) < 12) m.g = gdrag.old; gdrag = null; commit(dragPrev); requestDraw(); }
+function healVisible() { return T.hshow || performance.now() < healShowUntil; }
+let healShowUntil = 0, healHideT = 0;
+function flashHeal() { healShowUntil = performance.now() + 2200; clearTimeout(healHideT); healHideT = setTimeout(drawOverlay, 2300); drawOverlay(); }
+function hpPts(hp) { const p = hp.st.p, o = []; const step = Math.max(1, Math.floor(p.length / 3 / 60)); for (let k = 0; k < p.length / 3; k += step) o.push([p[k * 3], p[k * 3 + 1]]); return o; }
 function healDown(e) {
   const [x, y] = scr2src(e), asp = P.W / P.H, sp = S.spots; dragPrev = JSON.stringify(S);
-  for (let i = sp.length - 1; i >= 0; i--) {
-    const s = sp[i];
-    if (Math.hypot((x - s.x - s.dx) * asp, y - s.y - s.dy) < s.r) { selSpot = i; hdrag = { i, w: 'src', x, y, o: { ...s } }; buildPanel(); drawOverlay(); return true; }
-    if (Math.hypot((x - s.x) * asp, y - s.y) < s.r) { selSpot = i; hdrag = { i, w: 'spot', x, y, o: { ...s } }; buildPanel(); drawOverlay(); return true; }
+  const vis = healVisible();
+  // ausgewählte (sichtbare) Retusche anfassen: Quelle oder Stelle verschieben
+  if (vis && hsel) {
+    if (hsel.t === 's' && sp[hsel.i]) { const s = sp[hsel.i];
+      if (Math.hypot((x - s.x - s.dx) * asp, y - s.y - s.dy) < s.r) { hdrag = { w: 'src', x, y, o: { ...s } }; flashHeal(); return true; }
+      if (Math.hypot((x - s.x) * asp, y - s.y) < s.r) { hdrag = { w: 'spot', x, y, o: { ...s } }; flashHeal(); return true; } }
+    if (hsel.t === 'p' && S.hp[hsel.i]) { const h = S.hp[hsel.i], r = h.st.s * 1.1;
+      if (hpPts(h).some(([px, py]) => Math.hypot((x - px - h.dx) * asp, y - py - h.dy) < r)) { hdrag = { w: 'psrc', x, y, o: { dx: h.dx, dy: h.dy } }; flashHeal(); return true; } }
+  }
+  if (T.hshow) { for (let i = sp.length - 1; i >= 0; i--) { const s = sp[i]; if (Math.hypot((x - s.x) * asp, y - s.y) < s.r) { hsel = { t: 's', i }; hdrag = { w: 'spot', x, y, o: { ...s } }; buildPanel(); flashHeal(); return true; } } }
+  if (T.hmode === 'brush') {
+    if (S.hp.length >= 16) { toast('Maximal 16 Reparatur-Flächen pro Foto'); return true; }
+    const hp = { dx: 0, dy: 0, st: { s: +pxToH(T.hsize / 2, e).toFixed(5), f: .55, p: [] } };
+    S.hp.push(hp); hsel = { t: 'p', i: S.hp.length - 1 }; hdrag = { w: 'paint', pid: e.pointerId }; addHealPt(e); P.hDirty = true; requestDraw(); return true;
   }
   if (sp.length >= 40) { toast('Maximal 40 Retuschepunkte pro Foto'); return true; }
-  const s = { x: +x.toFixed(5), y: +y.toFixed(5), r: +pxToH(T.hsize / 2, e).toFixed(5), dx: 0, dy: 0 }; autoSrc(s); sp.push(s); selSpot = sp.length - 1;
-  hdrag = { i: selSpot, w: 'none' }; buildPanel(); requestDraw(); return true;
+  const s = { x: +x.toFixed(5), y: +y.toFixed(5), r: +pxToH(T.hsize / 2, e).toFixed(5), dx: 0, dy: 0 }; autoSrc(s); sp.push(s); hsel = { t: 's', i: sp.length - 1 };
+  hdrag = { w: 'none' }; buildPanel(); flashHeal(); requestDraw(); return true;
 }
-function healMove(e) { const d = hdrag; if (d.w === 'none') return; const [x, y] = scr2src(e), s = S.spots[d.i]; if (d.w === 'src') { s.dx = d.o.dx + x - d.x; s.dy = d.o.dy + y - d.y; } else { s.x = d.o.x + x - d.x; s.y = d.o.y + y - d.y; } lowRes(); requestDraw(); }
+function addHealPt(e) {
+  const hp = S.hp[hsel.i], st = hp.st, [x, y] = scr2src(e), n = st.p.length;
+  if (n && Math.hypot((x - st.p[n - 3]) * P.W / P.H, y - st.p[n - 2]) < st.s * .2) return;
+  st.p.push(+x.toFixed(5), +y.toFixed(5), 1); healSeg(hsel.i, n / 3);
+}
+function healMove(e) {
+  const d = hdrag; if (d.w === 'none') return;
+  if (d.w === 'paint') { const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; for (const ev of (evs.length ? evs : [e])) addHealPt(ev); P.hDirty = true; requestDraw(); return; }
+  const [x, y] = scr2src(e);
+  if (d.w === 'psrc') { const h = S.hp[hsel.i]; h.dx = d.o.dx + x - d.x; h.dy = d.o.dy + y - d.y; }
+  else { const s = S.spots[hsel.i]; if (d.w === 'src') { s.dx = d.o.dx + x - d.x; s.dy = d.o.dy + y - d.y; } else { s.x = d.o.x + x - d.x; s.y = d.o.y + y - d.y; } }
+  healShowUntil = performance.now() + 2200; lowRes(); requestDraw();
+}
+function healUp() {
+  if (hdrag.w === 'paint') { const h = S.hp[hsel.i]; autoSrcPatch(h); buildPanel(); }
+  hdrag = null; commit(dragPrev); flashHeal(); requestDraw();
+}
+// Raster der gemalten Reparatur-Flächen: Deckkraft weich, Flächen-Nummer hart
+function healCanvases() {
+  if (!P.hc || P.hc.cv.width !== P.MW || P.hc.cv.height !== P.MH) {
+    const mk = () => { const c = document.createElement('canvas'); c.width = P.MW; c.height = P.MH; return { cv: c, x: c.getContext('2d', { willReadFrequently: true }) }; };
+    P.hc = mk(); P.hix = mk(); P.hu = new Uint8Array(P.MW * P.MH * 4);
+    if (P.hT) { gl.deleteTexture(P.hT); P.hT = null; }
+  }
+}
+function healSeg(i, k) {
+  healCanvases();
+  const st = S.hp[i].st, p = st.p, W = P.MW, H = P.MH, a = P.hc.x, b = P.hix.x, stp = stampFor(st.f), r = Math.max(.8, st.s * H), col = 'rgb(' + (i + 1) + ',0,0)';
+  a.globalCompositeOperation = 'source-over'; b.fillStyle = col;
+  const dab = (x, y) => { a.globalAlpha = .8; a.drawImage(stp, x - r, y - r, 2 * r, 2 * r); b.beginPath(); b.arc(x, y, r * 1.05, 0, 6.2832); b.fill(); };
+  const x1 = p[k * 3] * W, y1 = p[k * 3 + 1] * H;
+  if (k === 0) { dab(x1, y1); return; }
+  const x0 = p[k * 3 - 3] * W, y0 = p[k * 3 - 2] * H, d = Math.hypot(x1 - x0, y1 - y0), n = Math.ceil(d / Math.max(.7, r * .25));
+  for (let j = 1; j <= n; j++) dab(x0 + (x1 - x0) * j / n, y0 + (y1 - y0) * j / n);
+}
+function uploadHeal() {
+  if (!P.hc || !gl) return; const a = P.hc.x.getImageData(0, 0, P.MW, P.MH).data, b = P.hix.x.getImageData(0, 0, P.MW, P.MH).data, u = P.hu;
+  for (let q = 0; q < u.length; q += 4) { u[q] = b[q + 3] > 127 ? b[q] : 0; u[q + 3] = a[q + 3]; }
+  if (!P.hT) { P.hT = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, P.hT); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, P.MW, P.MH, 0, gl.RGBA, gl.UNSIGNED_BYTE, u);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); }
+  else { gl.bindTexture(gl.TEXTURE_2D, P.hT); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, P.MW, P.MH, gl.RGBA, gl.UNSIGNED_BYTE, u); }
+  P.hDirty = false;
+}
+function rebuildHeal() {
+  if (!P.prevT) return; healCanvases();
+  P.hc.x.clearRect(0, 0, P.MW, P.MH); P.hix.x.clearRect(0, 0, P.MW, P.MH);
+  S.hp.forEach((h, i) => { for (let k = 0; k < h.st.p.length / 3; k++) healSeg(i, k); });
+  uploadHeal();
+}
+function autoSrcPatch(h) {
+  const d = P.pcd, W = P.pw, H = P.ph, asp = P.W / P.H, pts = hpPts(h), r = h.st.s;
+  const smp = (x, y) => { const i = (Math.min(H - 1, Math.max(0, Math.round(y * H))) * W + Math.min(W - 1, Math.max(0, Math.round(x * W)))) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+  const mean = a => a.reduce((m, v) => [m[0] + v[0] / a.length, m[1] + v[1] / a.length, m[2] + v[2] / a.length], [0, 0, 0]);
+  let x0 = 1, x1 = 0, y0 = 1, y1 = 0; for (const [x, y] of pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  const ring = []; for (const [x, y] of pts) for (let k = 0; k < 6; k++) { const a = k / 6 * 6.2832; ring.push(smp(x + Math.cos(a) * r * 1.5 / asp, y + Math.sin(a) * r * 1.5)); }
+  const rm = mean(ring), size = Math.max((x1 - x0) * asp, y1 - y0) + 2 * r; let best = null;
+  for (let k = 0; k < 16; k++) for (const f of [1.05, 1.4, 1.9]) {
+    const a = k / 16 * 6.2832, dx = Math.cos(a) * size * f / asp, dy = Math.sin(a) * size * f;
+    if (x0 + dx - r / asp < 0 || x1 + dx + r / asp > 1 || y0 + dy - r < 0 || y1 + dy + r > 1) continue;
+    const c = []; for (const [x, y] of pts) { c.push(smp(x + dx, y + dy)); for (let q = 0; q < 4; q++) { const an = q * 1.5708 + .4; c.push(smp(x + dx + Math.cos(an) * r * 1.1 / asp, y + dy + Math.sin(an) * r * 1.1)); } } const m = mean(c); let v = 0; for (const p of c) v += (p[0] - m[0]) ** 2 + (p[1] - m[1]) ** 2 + (p[2] - m[2]) ** 2; v = Math.sqrt(v / c.length);
+    const sc = Math.hypot(m[0] - rm[0], m[1] - rm[1], m[2] - rm[2]) + v * 1.2 + f * 3;
+    if (!best || sc < best.sc) best = { sc, dx, dy };
+  }
+  if (best) { h.dx = +best.dx.toFixed(5); h.dy = +best.dy.toFixed(5); } else { h.dx = -size * 1.2 / asp; h.dy = 0; }
+}
 function autoSrc(s) {
   const d = P.pcd, W = P.pw, H = P.ph, asp = P.W / P.H;
   const smp = (x, y) => { const i = (Math.min(H - 1, Math.max(0, Math.round(y * H))) * W + Math.min(W - 1, Math.max(0, Math.round(x * W)))) * 4; return [d[i], d[i + 1], d[i + 2]]; };
@@ -1493,7 +1622,16 @@ function drawOverlay() {
     }
     for (const [id, hx, hy] of handles(m)) { const [px, py] = src2ov(hx, hy); dot(px, py, id === 'c'); }
   }
-  if (md === 'heal') S.spots.forEach((s, i) => { const on = i === selSpot; circ(s.x, s.y, s.r, false, on ? '#4d90fe' : '#fff', on ? 2.2 : 1.4); if (on) { circ(s.x + s.dx, s.y + s.dy, s.r, true, '#fff', 1.6); const [ax, ay] = src2ov(s.x, s.y), [bx, by] = src2ov(s.x + s.dx, s.y + s.dy); x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.setLineDash([3 * lw, 3 * lw]); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = lw; x.stroke(); x.setLineDash([]); } });
+  if (md === 'heal' && healVisible()) {
+    S.spots.forEach((s, i) => { const on = hsel && hsel.t === 's' && hsel.i === i; if (!on && !T.hshow) return; circ(s.x, s.y, s.r, false, on ? '#4d90fe' : '#fff', on ? 2.2 : 1.4); if (on) { circ(s.x + s.dx, s.y + s.dy, s.r, true, '#fff', 1.6); const [ax, ay] = src2ov(s.x, s.y), [bx, by] = src2ov(s.x + s.dx, s.y + s.dy); x.beginPath(); x.moveTo(ax, ay); x.lineTo(bx, by); x.setLineDash([3 * lw, 3 * lw]); x.strokeStyle = 'rgba(255,255,255,.7)'; x.lineWidth = lw; x.stroke(); x.setLineDash([]); } });
+    S.hp.forEach((h, i) => { const on = hsel && hsel.t === 'p' && hsel.i === i; if (!on && !T.hshow) return; const p = h.st.p; if (!p.length) return;
+      const [r0x] = src2ov(p[0], p[1]), [r1x] = src2ov(p[0] + h.st.s / (P.W / P.H), p[1]), rw = Math.abs(r1x - r0x) * 2;
+      const path = (ox, oy) => { x.beginPath(); for (let k = 0; k < p.length / 3; k++) { const [qx, qy] = src2ov(p[k * 3] + ox, p[k * 3 + 1] + oy); k ? x.lineTo(qx, qy) : x.moveTo(qx, qy); } if (p.length === 3) { const [qx, qy] = src2ov(p[0] + ox, p[1] + oy); x.lineTo(qx + .1, qy); } };
+      x.lineCap = 'round'; x.lineJoin = 'round';
+      path(0, 0); x.lineWidth = rw; x.strokeStyle = on ? 'rgba(77,144,254,.35)' : 'rgba(255,255,255,.22)'; x.stroke();
+      if (on) { path(h.dx, h.dy); x.lineWidth = rw; x.strokeStyle = 'rgba(255,255,255,.18)'; x.stroke(); x.setLineDash([5 * lw, 4 * lw]); x.lineWidth = 1.5 * lw; x.strokeStyle = '#fff'; x.stroke(); x.setLineDash([]); }
+      x.lineCap = 'butt'; });
+  }
   if (hoverPt && (md === 'brush' || md === 'heal' || md === 'liq')) {
     const r = cv.getBoundingClientRect(), px = (hoverPt.x - r.left) / r.width * ov.width, py = (hoverPt.y - r.top) / r.height * ov.height, rad = (md === 'brush' ? T.bsize : md === 'liq' ? T.lsize : T.hsize) / 2 / r.width * ov.width;
     x.beginPath(); x.arc(px, py, rad, 0, 6.2832); x.lineWidth = 3 * lw; x.strokeStyle = 'rgba(0,0,0,.55)'; x.stroke(); x.lineWidth = 1.4 * lw; x.strokeStyle = md === 'brush' && T.erase ? '#ff8a80' : '#fff'; x.stroke();
@@ -1564,6 +1702,7 @@ view.addEventListener('pointerdown', e => {
     clearTimeout(lpT); if (lpOn) { lpOn = false; setBefore(false); }
     if (stroke) { const st = stroke.st, m = S.masks[stroke.mi]; stroke = null; const i = m.st.indexOf(st); if (i >= 0 && st.p.length < 12) { m.st.splice(i, 1); rebuildMasks(); } else commit(dragPrev); }
     if (lstroke) { lstroke = null; S.liq = JSON.parse(dragPrev).liq; rebuildLiq(); }
+    if (hdrag && hdrag.w === 'paint') { S.hp.pop(); hsel = null; rebuildHeal(); }
     gdrag = hdrag = drag = null; pan = null;
     const [a, b] = [...ptrs.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), z: Z.z, x: Z.x, y: Z.y, cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; return;
   }
@@ -1597,7 +1736,7 @@ const endPtr = e => {
   if (stroke && e.pointerId === stroke.pid) endStroke();
   if (lstroke && e.pointerId === lstroke.pid) endLiq();
   if (gdrag && !ptrs.size) gradUp(e);
-  if (hdrag && !ptrs.size) { hdrag = null; commit(dragPrev); requestDraw(); }
+  if (hdrag && !ptrs.size) healUp();
   if (ptrs.size < 2) pinch = null; if (!ptrs.size) { pan = null; drag = null; }
 };
 view.addEventListener('pointerup', endPtr);
