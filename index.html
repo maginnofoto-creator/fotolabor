@@ -164,7 +164,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
         </ol>
         <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
       </div>
-      <p class="ver">Fotolabor, Version 1.7 vom 19.12.2026</p>
+      <p class="ver">Fotolabor, Version 1.8 vom 19.12.2026</p>
     </div>
   </div>
   <div id="selbar" hidden><span id="selcount"></span><button class="btn" id="sel-all">Alle</button><button class="btn" id="sel-none">Keine</button><button class="btn pri" id="sel-apply">Bearbeitung übertragen …</button><button class="btn" id="sel-del"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Entfernen</button><button class="btn" id="sel-undo" hidden>Rückgängig</button><button class="btn" id="sel-done">Fertig</button></div>
@@ -312,7 +312,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 {
 'use strict';
 const $ = s => document.querySelector(s);
-const APPVER = '1.7 vom 19.12.2026';
+const APPVER = '1.8 vom 19.12.2026';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
@@ -889,6 +889,9 @@ void main(){
   if(shp>0.){vec3 n=texture2D(uImg,s+vec2(uTex.x,0.)).rgb+texture2D(uImg,s-vec2(uTex.x,0.)).rgb+texture2D(uImg,s+vec2(0.,uTex.y)).rgb+texture2D(uImg,s-vec2(0.,uTex.y)).rgb;
     float d=luma(texture2D(uImg,s).rgb)-luma(n)*.25; float gate=smoothstep(uNRL*.012,uNRL*.045+1e-4,abs(d)); c+=vec3(d*shp*1.8/(1.+abs(d)*5.))*gate;}
   else if(shp<0.){vec3 n=vec3(0.); for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){n+=texture2D(uImg,s+vec2(float(i),float(j))*uTex*2.5).rgb;} c=mix(c,n/9.,min(-shp,1.));}
+  if(j3.y>.001){float bs=min(j3.y,1.); float rr=(.002+bs*.018); float rot=hash(s*uOut+3.7)*6.2832; vec3 acc=vec3(0.);
+    for(int i=0;i<32;i++){float a=float(i)*2.39996+rot; float d=sqrt((float(i)+.5)/32.); acc+=texture2D(uImg,s+vec2(cos(a)/uAsp,sin(a))*d*rr).rgb;}
+    vec3 bl=acc/32.; bl=mix(bl,texture2D(uBlur,s).rgb,smoothstep(.6,1.,bs)); c=mix(c,bl,min(1.,bs*4.));}
   float EXP=uExp+j1.x,CON=uCon+j1.y,HI=uHi+j1.z,SH=uSh+j1.w,TEMP=uTemp+j2.x,TINT=uTint+j2.y,SAT=uSat+j2.z,CLAR=uClar+j2.w;
   vec3 b=(texture2D(uBlur,s+uBTex*vec2(.6,.6)).rgb+texture2D(uBlur,s+uBTex*vec2(-.6,.6)).rgb+texture2D(uBlur,s+uBTex*vec2(.6,-.6)).rgb+texture2D(uBlur,s+uBTex*vec2(-.6,-.6)).rgb)*.25;
   vec3 l=lin(c), bl=lin(b);
@@ -997,7 +1000,7 @@ function uniforms(S, o) {
   (S.masks || []).slice(0, 4).forEach((m, i) => {
     const t = m.type === 'brush' ? 1 : m.g ? (m.type === 'lin' ? 2 : 3) : 0;
     MT.set([t, m.inv ? 1 : 0, (m.f == null ? 50 : m.f) / 100, 0], i * 4); if (m.g) MA.set(m.g, i * 4);
-    const a = m.adj; J1.set([a.exp, a.con / 100, a.hi / 100, a.sh / 100], i * 4); J2.set([a.temp / 100, a.tint / 100, a.sat / 100, a.clar / 100], i * 4); J3.set([a.sharp / 100, 0, 0, 0], i * 4);
+    const a = m.adj; J1.set([a.exp, a.con / 100, a.hi / 100, a.sh / 100], i * 4); J2.set([a.temp / 100, a.tint / 100, a.sat / 100, a.clar / 100], i * 4); J3.set([a.sharp / 100, (a.blur || 0) / 100, 0, 0], i * 4);
   });
   const v4 = (k, a) => U[k] && gl.uniform4fv(U[k], a);
   v4('uMT', MT); v4('uMA', MA); v4('uJ1', J1); v4('uJ2', J2); v4('uJ3', J3);
@@ -1197,8 +1200,8 @@ function slider(k, label, min = -100, max = 100, step = 1, trk, val, idx) {
   const v = val != null ? val : S[k], dv = idx != null ? 0 : DEF[k];
   return slRow('data-k="' + k + '"' + (idx != null ? ' data-x="' + idx + '"' : ''), k, label, min, max, step, v, dv, trk);
 }
-const MADJ = [['exp', 'Belichtung', -4, 4, .05], ['con', 'Kontrast'], ['hi', 'Lichter'], ['sh', 'Tiefen'], ['temp', 'Temperatur', -100, 100, 1, 'linear-gradient(90deg,#3a7bd5,#ccc,#e8a33d)'], ['tint', 'Tönung', -100, 100, 1, 'linear-gradient(90deg,#3cb371,#ccc,#c94fb4)'], ['sat', 'Sättigung'], ['clar', 'Klarheit'], ['sharp', 'Schärfe / Weichzeichnen']];
-const mSlider = (k, label, min = -100, max = 100, step = 1, trk) => slRow('data-mk="' + k + '"', k, label, min, max, step, S.masks[selM].adj[k], 0, trk);
+const MADJ = [['exp', 'Belichtung', -4, 4, .05], ['con', 'Kontrast'], ['hi', 'Lichter'], ['sh', 'Tiefen'], ['temp', 'Temperatur', -100, 100, 1, 'linear-gradient(90deg,#3a7bd5,#ccc,#e8a33d)'], ['tint', 'Tönung', -100, 100, 1, 'linear-gradient(90deg,#3cb371,#ccc,#c94fb4)'], ['sat', 'Sättigung'], ['clar', 'Klarheit'], ['sharp', 'Schärfe'], ['blur', 'Weichzeichnen', 0, 100]];
+const mSlider = (k, label, min = -100, max = 100, step = 1, trk) => slRow('data-mk="' + k + '"', k, label, min, max, step, S.masks[selM].adj[k] || 0, 0, trk);
 const tSlider = (k, label, min, max) => slRow('data-tk="' + k + '"', k, label, min, max, 1, T[k], null);
 const tog = (id, label, on) => '<div class="tog"><label for="' + id + '">' + label + '</label><input type="checkbox" id="' + id + '"' + (on ? ' checked' : '') + '></div>';
 function buildTabs() { $('#ptabs').innerHTML = TABS.map(([k, n]) => '<button data-t="' + k + '"' + (k === tab ? ' class="on"' : '') + '>' + n + '</button>').join(''); const on = $('#ptabs .on'); if (on) on.scrollIntoView({ inline: 'nearest', block: 'nearest' }); }
@@ -1236,8 +1239,8 @@ function buildPanel() {
       '<p class="note">Tipp: Farbrauschen (bunte Pünktchen) zuerst auf 25 bis 40 stellen, dann Luminanz nur so weit, dass Haut und Himmel ruhig werden. Zu viel Luminanz macht das Bild wachsartig. Schärfen wirkt bei aktiver Rauschreduzierung nur noch auf echten Kanten.</p>';
   } else if (tab === 'lokal') {
     const M = S.masks;
-    h = '<div class="row"><button class="btn" data-add="brush">+ Pinsel</button><button class="btn" data-add="lin">+ Verlauf</button><button class="btn" data-add="rad">+ Radial</button></div>';
-    if (!M.length) h += '<p class="note"><b>Pinsel:</b> Mit Stift oder Finger Stellen heller, dunkler, wärmer oder weicher malen. Der Stiftdruck wird berücksichtigt.<br><b>Verlauf:</b> Weicher Übergang, z.&nbsp;B. den Himmel von oben abdunkeln.<br><b>Radial:</b> Kreis oder Oval, z.&nbsp;B. ein Gesicht aufhellen oder den Rand abdunkeln.<br>Bis zu 4 Masken pro Foto.</p>';
+    h = '<div class="row"><button class="btn" data-add="brush">+ Pinsel</button><button class="btn" data-add="lin">+ Verlauf</button><button class="btn" data-add="rad">+ Radial</button></div><div class="row"><button class="btn" data-add="blur">+ Weichzeichner-Pinsel</button></div>';
+    if (!M.length) h += '<p class="note"><b>Pinsel:</b> Mit Stift oder Finger Stellen heller, dunkler, wärmer oder weicher malen. Der Stiftdruck wird berücksichtigt.<br><b>Weichzeichner-Pinsel:</b> Stellen unscharf malen, z.&nbsp;B. Hintergrund, Haut oder zum Zensieren. Mit dem Stift: fester drücken = stärker und breiter.<br><b>Verlauf:</b> Weicher Übergang, z.&nbsp;B. den Himmel von oben abdunkeln.<br><b>Radial:</b> Kreis oder Oval, z.&nbsp;B. ein Gesicht aufhellen oder den Rand abdunkeln.<br>Bis zu 4 Masken pro Foto.</p>';
     h += '<div class="mlist">' + M.map((m, i) => '<div class="mrow' + (i === selM ? ' on' : '') + '"><button class="mname" data-sel="' + i + '">' + esc(m.name) + '</button><button class="ib" data-del="' + i + '" aria-label="' + esc(m.name) + ' löschen" title="Maske löschen">' + xSvg + '</button></div>').join('') + '</div>';
     const m = M[selM];
     if (m) {
@@ -1346,8 +1349,9 @@ pb.addEventListener('click', e => {
   if (t.dataset.r) { const m = meta[cur.key] || (meta[cur.key] = {}); m.r = m.r === +t.dataset.r ? 0 : +t.dataset.r; saveMeta(); buildPanel(); }
   if (t.dataset.add) {
     if (S.masks.length >= 4) { toast('Maximal 4 Masken pro Foto'); return; }
-    const p = JSON.stringify(S), ty = t.dataset.add, n = S.masks.filter(m => m.type === ty).length + 1;
-    S.masks.push({ type: ty, name: MNAMES[ty] + ' ' + n, inv: 0, f: 50, g: null, st: [], adj: { exp: ty === 'lin' ? -.5 : .3, con: 0, hi: 0, sh: 0, temp: 0, tint: 0, sat: 0, clar: 0, sharp: 0 } });
+    const bl = t.dataset.add === 'blur', p = JSON.stringify(S), ty = bl ? 'brush' : t.dataset.add, n = S.masks.filter(m => m.type === ty).length + 1;
+    S.masks.push({ type: ty, name: bl ? 'Weichzeichner ' + (S.masks.filter(m => /^Weichzeichner/.test(m.name)).length + 1) : MNAMES[ty] + ' ' + n, inv: 0, f: 50, g: null, st: [], adj: { exp: bl ? 0 : ty === 'lin' ? -.5 : .3, con: 0, hi: 0, sh: 0, temp: 0, tint: 0, sat: 0, clar: 0, sharp: 0, blur: bl ? 70 : 0 } });
+    if (bl && tab !== 'lokal') { selM = S.masks.length - 1; commit(p); rebuildMasks(); setTab('lokal'); requestDraw(); toast('Jetzt mit dem Stift über die Stelle malen. Fester drücken = stärker und breiter.', 4500); return; }
     selM = S.masks.length - 1; commit(p); rebuildMasks(); buildPanel(); requestDraw();
     toast(ty === 'brush' ? 'Jetzt auf dem Foto malen' : ty === 'lin' ? 'Jetzt auf dem Foto einen Verlauf ziehen' : 'Jetzt vom Mittelpunkt nach außen ziehen');
   }
@@ -1888,6 +1892,7 @@ function czPanel() {
   if (e && e.t === 'logo') F.push(['img', 'Logo&shy;farben']);
   const add = [['rect', 'Balken'], ['ell', 'Oval'], ['blende', 'Foto&shy;blende'], ['heart', 'Herz'], ['star', 'Stern'], ['logo', 'Eigenes Logo']];
   let h = '<p class="note">Zum Abdecken von Stellen, die nicht zu sehen sein sollen. Form antippen, dann auf dem Foto verschieben. Am eckigen Griff änderst du die Größe, am runden Griff drehst du. Die Zensur ist im Export und in den Vorschaubildern immer mit drin.</p>' +
+    '<div class="row"><button class="btn" data-add="blur">Weichzeichner-Pinsel (mit Stiftdruck)</button></div>' +
     '<div class="sec">Neu hinzufügen</div><div class="asp" id="czadd">' + add.map(([k, n]) => '<button data-cza="' + k + '" style="height:48px;line-height:1.15">' + n + '</button>').join('') + '</div>';
   if (!e) return h + '<p class="note">' + (S.cz.length ? 'Tippe eine Zensur auf dem Foto an, um sie zu ändern.' : 'Noch keine Zensur in diesem Foto.') + '</p>';
   h += '<div class="sec">Gewählt: ' + { rect: 'Balken', ell: 'Oval', blende: 'Fotoblende', heart: 'Herz', star: 'Stern', logo: 'Eigenes Logo' }[e.t] + '</div>' +
