@@ -56,6 +56,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
     <button class="ib" id="b-copy" title="Einstellungen kopieren" aria-label="Einstellungen kopieren"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></svg></button>
     <button class="ib" id="b-paste" title="Einstellungen einfügen" aria-label="Einstellungen einfügen" disabled><svg class="i" viewBox="0 0 24 24"><path d="M9 4h6v3H9z"/><path d="M15 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg></button>
     <button class="ib" id="b-batch" title="Bearbeitung auf andere Fotos übertragen" aria-label="Auf andere Fotos übertragen"><svg class="i" viewBox="0 0 24 24"><rect x="3" y="8" width="11" height="11" rx="2"/><path d="M8 5h11v11"/><path d="M11 2h11v11" opacity=".5"/></svg></button>
+    <button class="ib" id="b-full" title="Vollbild (Taste F)" aria-label="Vollbild"><svg class="i" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     <button class="btn pri" id="b-export"><svg class="i" viewBox="0 0 24 24"><path d="M12 15V3m-4 4 4-4 4 4"/><path d="M4 14v5a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-5"/></svg><span>Exportieren</span></button>
   </div>
 </header>
@@ -164,7 +165,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
         </ol>
         <p style="margin:10px 0 0">RAW-Dateien (CR2, CR3, NEF, ARW, RAF, DNG …) werden über das in der Kamera eingebettete JPEG angezeigt und bearbeitet. Das ist volle Kameragröße bei den meisten Modellen, aber kein echter RAW-Spielraum.</p>
       </div>
-      <p class="ver">Fotolabor, Version 1.8 vom 19.12.2026</p>
+      <p class="ver">Fotolabor, Version 1.9 vom 19.12.2026</p>
     </div>
   </div>
   <div id="selbar" hidden><span id="selcount"></span><button class="btn" id="sel-all">Alle</button><button class="btn" id="sel-none">Keine</button><button class="btn pri" id="sel-apply">Bearbeitung übertragen …</button><button class="btn" id="sel-del"><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>Entfernen</button><button class="btn" id="sel-undo" hidden>Rückgängig</button><button class="btn" id="sel-done">Fertig</button></div>
@@ -236,6 +237,12 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 .stars button{width:44px;height:44px;border-radius:10px;color:var(--t3)}
 .stars button.on{color:#ffd35a}
 .stars button.on svg{fill:currentColor}
+#fullx{display:none}
+body.full #top,body.full #side,body.full #strip,body.full #info{display:none!important}
+body.full #edit{top:0;grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr)}
+body.full #view{grid-row:1;grid-column:1;background:#000}
+body.full #gl{box-shadow:none}
+body.full #fullx{display:grid;place-items:center;position:absolute;top:calc(12px + var(--top));right:12px;width:48px;height:48px;border-radius:50%;border:0;background:rgba(0,0,0,.55);color:#fff;z-index:5}
 #strip{grid-row:2;grid-column:1;display:flex;gap:6px;overflow-x:auto;padding:8px 10px calc(8px + var(--sb));background:#101010;border-top:1px solid #000;scroll-snap-type:x proximity}
 #strip button{flex:none;width:70px;height:70px;border-radius:8px;overflow:hidden;background:var(--p2);outline:2px solid transparent;outline-offset:-2px;scroll-snap-align:center}
 #strip button img{width:100%;height:100%;object-fit:cover;display:block}
@@ -255,6 +262,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
     <div id="info" hidden></div>
     <div id="bflag" hidden>Vorher</div>
     <div id="busy" hidden>Foto wird geladen …</div>
+    <button id="fullx" aria-label="Vollbild beenden" title="Vollbild beenden"><svg class="i" viewBox="0 0 24 24"><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
     <button class="navb" id="prev" aria-label="Vorheriges Foto"><svg class="i" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></svg></button>
     <button class="navb" id="next" aria-label="Nächstes Foto"><svg class="i" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
@@ -312,7 +320,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stro
 {
 'use strict';
 const $ = s => document.querySelector(s);
-const APPVER = '1.8 vom 19.12.2026';
+const APPVER = '1.9 vom 19.12.2026';
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const toastEl = $('#toast'); let toastT = 0;
 const toast = (m, ms = 2600) => { toastEl.textContent = m; toastEl.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => toastEl.classList.remove('show'), ms); };
@@ -831,6 +839,7 @@ $('#b-batch').onclick = () => { if (!cur) return; persistNow(); switchView('lib'
 function switchView(v) {
   $('#lib').hidden = v !== 'lib'; $('#edit').hidden = v !== 'edit'; $('#etools').hidden = v !== 'edit';
   $('#vseg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  if (v !== 'edit' && document.body.classList.contains('full')) setFull(false);
   if (v === 'edit') { layout(); requestDraw(); }
   selBar();
   if (v === 'lib' && cur) { const t = tileOf(cur); grid.querySelectorAll('.tile.cur').forEach(n => n.classList.remove('cur')); if (t) { t.classList.add('cur'); t.scrollIntoView({ block: 'nearest' }); } }
@@ -1534,7 +1543,7 @@ function pxToH(px, e) { const r = cv.getBoundingClientRect(), G = curGeo(), cx =
 
 // ---------- Zeichnen-Werkzeuge ----------
 let stroke = null, gdrag = null, hdrag = null, hoverPt = null, dragPrev = null;
-function mode() { if (cropMode) return 'crop'; if (tab === 'lokal' && S.masks[selM]) return S.masks[selM].type; if (tab === 'heal') return 'heal'; if (tab === 'cz') return 'cz'; if (tab === 'liq') return 'liq'; return 'view'; }
+function mode() { if (document.body.classList.contains('full')) return 'view'; if (cropMode) return 'crop'; if (tab === 'lokal' && S.masks[selM]) return S.masks[selM].type; if (tab === 'heal') return 'heal'; if (tab === 'cz') return 'cz'; if (tab === 'liq') return 'liq'; return 'view'; }
 function startStroke(e) {
   const m = S.masks[selM]; dragPrev = JSON.stringify(S);
   const st = { e: T.erase ? 1 : 0, s: +pxToH(T.bsize / 2, e).toFixed(5), f: T.bsoft / 100, o: T.bflow / 100, p: [] };
@@ -2140,6 +2149,19 @@ async function saveBlob(blob, name) {
   $('#dr-img').src = url; $('#dr').hidden = false;
 }
 $('#dr-ok').onclick = () => { $('#dr').hidden = true; };
+
+// ---------- Vollbild ----------
+function setFull(on) {
+  if (on === document.body.classList.contains('full')) return;
+  document.body.classList.toggle('full', on); hoverPt = null;
+  try { if (on && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  layout(); requestDraw(); drawOverlay();
+  if (on) toast('Vollbild: Zwei Finger zum Zoomen, gedrückt halten zeigt das Original. Beenden oben rechts.', 3500);
+}
+$('#b-full').onclick = () => setFull(true);
+$('#fullx').addEventListener('pointerdown', e => { e.stopPropagation(); e.preventDefault(); setFull(false); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && document.body.classList.contains('full')) setFull(false); });
+document.addEventListener('keydown', e => { if ($('#edit').hidden || /INPUT|TEXTAREA|SELECT/.test(e.target.tagName)) return; if (e.key === 'f' || e.key === 'F') setFull(!document.body.classList.contains('full')); else if (e.key === 'Escape' && document.body.classList.contains('full')) setFull(false); });
 
 // ---------- Start ----------
 try { if (gl) { initGL(); P.dummy = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, P.dummy); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } } catch (e) { console.error(e); toast('Grafikfehler: ' + e.message, 6000); }
